@@ -129,38 +129,38 @@
       "or": "or"
     }
   },
-"dashboard": {
-  "title": "Dashboard",
-  "credits": "credits",
-  "audit_form": {
-    "title": "Site Audit",
-    "placeholder": "https://your-site.com",
-    "analyze": "Analyze",
-    "analyzing": "Analyzing...",
-    "analyzing_title": "Analyzing website",
-    "analyzing_desc": "This may take 5-20 minutes depending on page size",
-    "analyzing_progress": "Please do not close the page",
-    "no_credits": "Out of credits.",
-    "refill": "Refill",
-    "url_required": "Please enter website URL",
-    "error": "Error",
-    "unknown_error": "Unknown error"
+  "dashboard": {
+    "title": "Dashboard",
+    "credits": "credits",
+    "audit_form": {
+      "title": "Site Audit",
+      "placeholder": "https://your-site.com",
+      "analyze": "Analyze",
+      "analyzing": "Analyzing...",
+      "analyzing_title": "Analyzing website",
+      "analyzing_desc": "This may take 5-20 minutes depending on page size",
+      "analyzing_progress": "Please do not close the page",
+      "no_credits": "Out of credits.",
+      "refill": "Refill",
+      "url_required": "Please enter website URL",
+      "error": "Error",
+      "unknown_error": "Unknown error"
+    },
+    "history": {
+      "title": "Audit History",
+      "total": "Total",
+      "empty": "No audits yet",
+      "empty_hint": "Enter URL above and start analysis",
+      "score": "Score",
+      "details": "Details",
+      "pdf": "PDF",
+      "delete": "Delete",
+      "delete_confirm": "Delete this audit?",
+      "delete_error": "Delete error",
+      "pdf_error": "PDF generation error"
+    },
+    "payment_success": "Payment successful! Credits added."
   },
-  "history": {
-    "title": "Audit History",
-    "total": "Total",
-    "empty": "No audits yet",
-    "empty_hint": "Enter URL above and start analysis",
-    "score": "Score",
-    "details": "Details",
-    "pdf": "PDF",
-    "delete": "Delete",
-    "delete_confirm": "Delete this audit?",
-    "delete_error": "Delete error",
-    "pdf_error": "PDF generation error"
-  },
-  "payment_success": "Payment successful! Credits added."
-},
   "result": {
     "loading": "Loading...",
     "not_found": "Audit not found",
@@ -182,7 +182,8 @@
       "prioritization": "Prioritization",
       "roadmap": "Roadmap",
       "forecast": "Forecast",
-      "recommendations": "Recommendations"
+      "recommendations": "Recommendations",
+      "security": "Security Audit"
     },
     "metrics": {
       "performance": "Performance",
@@ -270,13 +271,13 @@
     "single": {
       "title": "One-time Audit",
       "price": "$11",
-      "description": "Full technical audit of one website with 40+ parameters checked: Core Web Vitals performance, SEO optimization, usability and accessibility. You will receive a structured report with prioritized recommendations — from critical issues to fine-tuning improvements. Traffic and conversion growth forecast, 4-week implementation roadmap. Everything you need to turn your website into a source of stable organic traffic."
+      "description": " Executive Summary (overall site score 0-100, summary of main issues, top 5 critical issues with priorities); Technical Audit (Performance, Accessibility, Best Practices, SEO, LCP, CLS, TTFB, INP, FCP, technical issues and solutions); SEO Audit (SEO optimization status, SEO score 0-100, meta tags issues, H1-H3 heading issues, content issues, internal linking issues, missing images and alt texts, missing Open Graph tags, missing structured data Schema.org, missing hreflang for multilingual sites); UX/UI Audit (UX/UI status, UX/UI score 0-100, navigation issues, CTA Call to Action issues, Accessibility issues, contrast issues, responsive/mobile issues, forms and input fields issues); Security Audit (SSL/HTTPS: SSL certificate presence, certificate validity, certificate expiry date, HSTS header presence; Vulnerabilities: XSS cross-site scripting, SQL injections, security headers CSP/X-Frame-Options/X-Content-Type-Options, cookies Secure/HttpOnly/SameSite; Privacy Policy: privacy policy page presence, key terms presence GDPR/152-FZ, overall security score 0-100); Prioritization (Critical fix immediately, High high priority, Medium medium priority, Low low priority); Roadmap (Week 1-4: Visibility Foundation, Week 5-10: Trust and Accessibility, Week 9-18: Content and Conversion, Week 17-26: Market Scaling); Forecast (traffic growth, conversion growth, implementation timeline)."
     },
     "monthly": {
       "title": "Subscription",
       "price": "$33",
       "period": "/month",
-     "description": "Monthly audit of up to 5 websites with extended analysis: technical metrics, SEO strategy, UX/UI, competitor benchmarking. Priority report processing within 24 hours, personalized recommendations for each project. Includes weekly monitoring, competitor comparison and API access for integration with your systems. Perfect for agencies, SEO professionals and marketing teams managing multiple projects."
+      "description": "Monthly audit of up to 5 websites with extended analysis: technical metrics, SEO strategy, UX/UI, competitor benchmarking. Priority report processing within 24 hours, personalized recommendations for each project. Includes weekly monitoring, competitor comparison and API access for integration with your systems. Perfect for agencies, SEO professionals and marketing teams managing multiple projects. Executive Summary (overall site score 0-100, summary of main issues, top 5 critical issues with priorities); Technical Audit (Performance, Accessibility, Best Practices, SEO, LCP, CLS, TTFB, INP, FCP, technical issues and solutions); SEO Audit (SEO optimization status, SEO score 0-100, meta tags issues, H1-H3 heading issues, content issues, internal linking issues, missing images and alt texts, missing Open Graph tags, missing structured data Schema.org, missing hreflang for multilingual sites); UX/UI Audit (UX/UI status, UX/UI score 0-100, navigation issues, CTA Call to Action issues, Accessibility issues, contrast issues, responsive/mobile issues, forms and input fields issues); Security Audit (SSL/HTTPS: SSL certificate presence, certificate validity, certificate expiry date, HSTS header presence; Vulnerabilities: XSS cross-site scripting, SQL injections, security headers CSP/X-Frame-Options/X-Content-Type-Options, cookies Secure/HttpOnly/SameSite; Privacy Policy: privacy policy page presence, key terms presence GDPR/152-FZ, overall security score 0-100); Prioritization (Critical fix immediately, High high priority, Medium medium priority, Low low priority); Roadmap (Week 1-4: Visibility Foundation, Week 5-10: Trust and Accessibility, Week 9-18: Content and Conversion, Week 17-26: Market Scaling); Forecast (traffic growth, conversion growth, implementation timeline)."
     }
   },
   "offer": {

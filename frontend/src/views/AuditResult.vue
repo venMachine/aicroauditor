@@ -29,10 +29,10 @@
           </div>
         </div>
 
-        <!-- ОСНОВНОЙ КОНТЕНТ -->
+   
         <template v-if="reportData && Object.keys(reportData).length > 0">
           
-          <!-- 1. EXECUTIVE SUMMARY -->
+     
           <div v-if="reportData.executive_summary" class="card section-card">
             <h3>{{ t('result.sections.executive_summary') }}</h3>
             <div v-if="reportData.executive_summary.overall_assessment" class="overall-assessment">
@@ -75,7 +75,7 @@
             </div>
           </div>
 
-          <!-- 2. ТЕХНИЧЕСКИЙ АУДИТ -->
+ 
           <div v-if="reportData.technical_audit" class="card section-card">
             <h3>{{ t('result.sections.technical_audit') }}</h3>
             
@@ -113,7 +113,6 @@
             </div>
           </div>
 
-          <!-- 3. SEO АУДИТ -->
           <div v-if="reportData.seo_audit" class="card section-card">
             <h3>{{ t('result.sections.seo_audit') }}</h3>
             
@@ -220,7 +219,7 @@
             </div>
           </div>
 
-          <!-- 6. ROADMAP -->
+
           <div v-if="reportData.roadmap" class="card section-card">
             <h3>{{ t('result.sections.roadmap') }}</h3>
             
@@ -258,6 +257,65 @@
             
             <div v-else class="text-content">
               <p>{{ reportData.forecast }}</p>
+            </div>
+          </div>
+
+          <div v-if="reportData.security_audit" class="card section-card">
+            <h3>🔒 {{ t('result.sections.security') || 'Аудит безопасности' }}</h3>
+            
+            <div class="security-summary">
+              <div class="security-score">
+                <span class="score-label">Оценка безопасности:</span>
+                <span class="score-value" :class="getScoreClass(reportData.security_audit.summary.overallScore)">
+                  {{ reportData.security_audit.summary.overallScore }}/100
+                </span>
+                <span class="status-badge" :class="getStatusClass(reportData.security_audit.summary.status)">
+                  {{ reportData.security_audit.summary.status }}
+                </span>
+              </div>
+
+              <div v-if="reportData.security_audit.summary.criticalIssues?.length" class="security-issues critical">
+                <h4>❗ Критические проблемы</h4>
+                <ul>
+                  <li v-for="issue in reportData.security_audit.summary.criticalIssues" :key="issue">
+                    {{ issue }}
+                  </li>
+                </ul>
+              </div>
+
+              <div v-if="reportData.security_audit.summary.recommendations?.length" class="security-recommendations">
+                <h4>💡 Рекомендации</h4>
+                <ul>
+                  <li v-for="rec in reportData.security_audit.summary.recommendations" :key="rec">
+                    {{ rec }}
+                  </li>
+                </ul>
+              </div>
+
+              <div class="security-details-grid">
+                <div class="security-item">
+                  <h4>SSL/HTTPS</h4>
+                  <p>{{ reportData.security_audit.ssl?.isValid ? '✅ Валидный' : '❌ Невалидный' }}</p>
+                  <p v-if="reportData.security_audit.ssl?.expiresIn">
+                    Истекает через: {{ reportData.security_audit.ssl.expiresIn }} дней
+                  </p>
+                </div>
+
+                <div class="security-item">
+                  <h4>Уязвимости</h4>
+                  <p>XSS: {{ reportData.security_audit.vulnerabilities?.xss?.status || '—' }}</p>
+                  <p>SQL: {{ reportData.security_audit.vulnerabilities?.sql?.status || '—' }}</p>
+                  <p>Заголовки: {{ reportData.security_audit.vulnerabilities?.headers?.status || '—' }}</p>
+                </div>
+
+                <div class="security-item">
+                  <h4>Политика конфиденциальности</h4>
+                  <p>{{ reportData.security_audit.privacyPolicy?.hasPolicy ? '✅ Найдена' : '❌ Не найдена' }}</p>
+                  <p v-if="reportData.security_audit.privacyPolicy?.url">
+                    <a :href="reportData.security_audit.privacyPolicy.url" target="_blank">Ссылка</a>
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -427,7 +485,6 @@ const fetchAudit = async (lang = locale.value) => {
   }
 }
 
-// ===== СКАЧИВАНИЕ PDF (ИСПРАВЛЕНО) =====
 const downloadPDF = async () => {
   try {
     const response = await axios.post(`/api/audit/${audit.value._id}/pdf`, {
@@ -464,6 +521,7 @@ watch(() => route.params.id, () => {
   fetchAudit(locale.value)
 })
 </script>
+
 <style lang="scss" scoped>
 // ===== ОСНОВНЫЕ СТИЛИ =====
 .result { padding: 40px 0; }
@@ -744,8 +802,8 @@ watch(() => route.params.id, () => {
   background: #f8f9fa;
   border-radius: 8px;
 }
-.forecast-item .label { display: block;  font-weight: 700; color: #636e72; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
-.forecast-item .value { display: block;  }
+.forecast-item .label { display: block; font-size: 0.7rem; font-weight: 700; color: #636e72; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.forecast-item .value { display: block; font-weight: 600; }
 
 .actions { display: flex; gap: 16px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
 .loading { text-align: center; padding: 60px 0; font-size: 1.2rem; color: #636e72; }
@@ -776,6 +834,112 @@ watch(() => route.params.id, () => {
   border: 1px solid #e9ecef;
 }
 
+// ===== СТИЛИ ДЛЯ БЕЗОПАСНОСТИ =====
+.security-summary {
+  .security-score {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+
+    .score-label {
+      font-weight: 600;
+      color: #636e72;
+    }
+    .score-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      
+      &.good { color: #00b894; }
+      &.medium { color: #feca57; }
+      &.bad { color: #ff6b6b; }
+    }
+  }
+
+  .security-issues.critical {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #fff5f5;
+    border-radius: 8px;
+    border-left: 4px solid #ff6b6b;
+
+    h4 {
+      color: #ff6b6b;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+    ul {
+      margin: 0;
+      padding-left: 20px;
+      li {
+        color: #c0392b;
+        font-size: 0.9rem;
+        margin-bottom: 4px;
+      }
+    }
+  }
+
+  .security-recommendations {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #f0faf8;
+    border-radius: 8px;
+    border-left: 4px solid #00b894;
+
+    h4 {
+      color: #00b894;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+    ul {
+      margin: 0;
+      padding-left: 20px;
+      li {
+        color: #1a1a2e;
+        font-size: 0.9rem;
+        margin-bottom: 4px;
+      }
+    }
+  }
+
+  .security-details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+
+    .security-item {
+      padding: 12px 16px;
+      background: #f8f9fa;
+      border-radius: 8px;
+
+      h4 {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #636e72;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 8px;
+      }
+      p {
+        font-size: 0.9rem;
+        color: #1a1a2e;
+        margin: 4px 0;
+      }
+      a {
+        color: #6c5ce7;
+        text-decoration: none;
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+  }
+}
+
 // ===== АДАПТИВ =====
 @media (max-width: 1024px) {
   .metrics-grid {
@@ -783,6 +947,9 @@ watch(() => route.params.id, () => {
   }
   .forecast-grid {
     grid-template-columns: 1fr 1fr;
+  }
+  .security-details-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -844,6 +1011,13 @@ watch(() => route.params.id, () => {
   .actions .btn {
     width: 100%;
     text-align: center;
+  }
+  .security-details-grid {
+    grid-template-columns: 1fr;
+  }
+  .security-summary .security-score {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
@@ -936,4 +1110,3 @@ watch(() => route.params.id, () => {
   }
 }
 </style>
-

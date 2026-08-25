@@ -1,5 +1,5 @@
-
 const OpenAI = require('openai')
+const SecurityService = require('./securityService')
 
 const openai = new OpenAI({
   apiKey: process.env.AITUNNEL_API_KEY,
@@ -295,7 +295,6 @@ async function auditWebsite(url, pageData, metrics, language = 'ru') {
       .replace(/```/g, '')
       .trim()
     
-   
     cleanContent = cleanContent
       .replace(/[\x00-\x1F\x7F-\x9F]/g, '')
       .replace(/\n/g, ' ')
@@ -311,6 +310,25 @@ async function auditWebsite(url, pageData, metrics, language = 'ru') {
     
     const result = JSON.parse(cleanContent)
     console.log('✅ Парсинг JSON успешен')
+
+
+    try {
+      console.log('🔒 Проверяю безопасность сайта...')
+      const securityResults = await SecurityService.runSecurityAudit(url)
+      result.security_audit = securityResults
+      console.log('✅ Безопасность проверена, оценка:', securityResults.summary.overallScore)
+    } catch (securityError) {
+      console.error('❌ Ошибка проверки безопасности:', securityError.message)
+      result.security_audit = {
+        summary: {
+          overallScore: 0,
+          status: '❌ Ошибка проверки',
+          criticalIssues: ['Ошибка проверки безопасности'],
+          recommendations: ['Повторите попытку позже']
+        }
+      }
+    }
+
     return result
     
   } catch (error) {
@@ -328,7 +346,7 @@ async function auditWebsite(url, pageData, metrics, language = 'ru') {
   }
 }
 
-// ===== FALLBACK =====
+
 function getFallback(language) {
   const fallbacks = {
     ru: {
@@ -350,7 +368,15 @@ function getFallback(language) {
       ux_ui_audit: { status: 'Требует улучшения', score: 0, issues: [] },
       prioritization: 'Данные по приоритизации отсутствуют',
       roadmap: 'Данные по дорожной карте отсутствуют',
-      forecast: { traffic_growth: '—', conversion_growth: '—', timeline: '—' }
+      forecast: { traffic_growth: '—', conversion_growth: '—', timeline: '—' },
+      security_audit: {
+        summary: {
+          overallScore: 0,
+          status: '❌ Ошибка проверки',
+          criticalIssues: ['Ошибка проверки безопасности'],
+          recommendations: ['Повторите попытку позже']
+        }
+      }
     },
     en: {
       score: 70,
@@ -371,13 +397,18 @@ function getFallback(language) {
       ux_ui_audit: { status: 'Needs improvement', score: 0, issues: [] },
       prioritization: 'No prioritization data available',
       roadmap: 'No roadmap data available',
-      forecast: { traffic_growth: '—', conversion_growth: '—', timeline: '—' }
+      forecast: { traffic_growth: '—', conversion_growth: '—', timeline: '—' },
+      security_audit: {
+        summary: {
+          overallScore: 0,
+          status: '❌ Error',
+          criticalIssues: ['Security check error'],
+          recommendations: ['Please try again later']
+        }
+      }
     }
   }
   return fallbacks[language] || fallbacks.ru
 }
 
 module.exports = { auditWebsite }
-
-
-
