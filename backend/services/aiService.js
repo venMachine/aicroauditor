@@ -1,3 +1,4 @@
+
 const OpenAI = require('openai')
 const SecurityService = require('./securityService')
 
@@ -133,6 +134,16 @@ function getAuditPrompt(url, pageData, metrics, language = 'ru') {
 7. ux_ui_audit — ЭТО ОБЪЕКТ с полями status, score, issues
 8. prioritization — ЭТО СТРОКА
 9. roadmap — ЭТО СТРОКА
+
+=== ВАЖНО О ФОРМАТЕ JSON ===
+⚠️ Твой ответ ДОЛЖЕН начинаться с символа { и заканчиваться символом }.
+⚠️ НЕ оборачивай JSON в \`\`\`json или \`\`\`.
+⚠️ НЕ добавляй никаких пояснений до или после JSON.
+⚠️ НЕ используй комментарии в JSON (// или /* */).
+⚠️ НЕ ставь лишние запятые в конце объектов или массивов.
+⚠️ Все строки должны быть в двойных кавычках.
+⚠️ Ответ должен быть одним цельным валидным JSON объектом.
+⚠️ ПРОВЕРЬ синтаксис JSON перед отправкой — он должен проходить JSON.parse() без ошибок.
 `
 
   const enPrompt = `
@@ -250,6 +261,16 @@ Return ONLY JSON with the following structure. ALL fields must strictly follow t
 7. ux_ui_audit — MUST BE an OBJECT with fields status, score, issues
 8. prioritization — MUST BE a STRING
 9. roadmap — MUST BE a STRING
+
+=== IMPORTANT ABOUT JSON FORMAT ===
+⚠️ Your response MUST start with { and end with }.
+⚠️ DO NOT wrap JSON in \`\`\`json or \`\`\`.
+⚠️ DO NOT add any explanations before or after JSON.
+⚠️ DO NOT use comments in JSON (// or /* */).
+⚠️ DO NOT put trailing commas at the end of objects or arrays.
+⚠️ All strings must be in double quotes.
+⚠️ The response must be a single valid JSON object.
+⚠️ CHECK JSON syntax before sending — it must pass JSON.parse() without errors.
 `
 
   return language === 'en' ? enPrompt : ruPrompt
@@ -412,3 +433,4 @@ function getFallback(language) {
 }
 
 module.exports = { auditWebsite }
+

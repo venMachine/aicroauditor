@@ -1019,6 +1019,9 @@ watch(() => route.params.id, () => {
     flex-direction: column;
     align-items: flex-start;
   }
+    .security-details-grid {
+    grid-template-columns: repeat(1,1fr)!important;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1090,6 +1093,9 @@ watch(() => route.params.id, () => {
   .not-found {
     font-size: 1rem;
     padding: 40px 0;
+  }
+  .security-details-grid {
+    grid-template-columns: repeat(1,1fr)!important;
   }
 }
 

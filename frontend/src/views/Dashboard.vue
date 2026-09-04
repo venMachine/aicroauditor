@@ -70,7 +70,7 @@
     </div>
   </div>
 
-  <!-- ===== ОВЕРЛЕЙ (ЗАТЕМНЕНИЕ) ===== -->
+
   <div v-if="loading" class="global-overlay">
     <div class="overlay-content">
       <div class="overlay-spinner"></div>
@@ -87,6 +87,7 @@
       </div>
     </div>
   </div>
+  <AuditDemo />
 </template>
 
 <script setup>
@@ -95,7 +96,7 @@ import axios from 'axios'
 import { useStore } from '../store'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-
+import AuditDemo from '@/components/AuditDemo.vue'
 const { t, locale } = useI18n()
 const store = useStore()
 const router = useRouter()

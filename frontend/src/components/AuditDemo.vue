@@ -28,16 +28,12 @@
             :class="{ playing: isPlaying }"
           >
             <span v-if="!isPlaying">▶</span>
-            <span v-else>⏸</span>
+            <span v-else class="demo-video-span">⏸</span>
           </button>
         </div>
       </div>
 
-      <div v-if="showButton" class="demo-actions">
-        <router-link to="/dashboard" class="btn btn-primary">
-          {{ t('audit_demo.try_now') }}
-        </router-link>
-      </div>
+      
     </div>
   </section>
 </template>
@@ -84,14 +80,14 @@ const handleIntersection = (entries) => {
 }
 
 onMounted(() => {
-  const observer = new IntersectionObserver(handleIntersection, {
-    threshold: 0.5
-  })
+//   const observer = new IntersectionObserver(handleIntersection, {
+//     threshold: 0.5
+//   })
   
-  if (videoRef.value) {
-    observer.observe(videoRef.value)
-  }
-})
+//   if (videoRef.value) {
+//     observer.observe(videoRef.value)
+//   }
+ })
 
 onBeforeUnmount(() => {
   const video = videoRef.value
@@ -171,7 +167,7 @@ onBeforeUnmount(() => {
 
 
 .video-container::before {
-  content: '🎬';
+  content: '';
   position: absolute;
   top: 50%;
   left: 50%;
@@ -218,8 +214,13 @@ onBeforeUnmount(() => {
   }
 
   span {
-    margin-left: 4px;
+    margin-bottom: 2px;
+    margin-left: 8px;
   }
+}
+.demo-video-span {
+    margin-bottom: 5px !important;
+    margin-left: 1px !important;
 }
 
 .demo-actions {
@@ -233,7 +234,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* ===== АДАПТИВ ===== */
+
 @media (max-width: 768px) {
   .demo-header {
     h2 {
