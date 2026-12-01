@@ -1,0 +1,128 @@
+# AI CRO Auditor (aicroauditor.com)
+
+Сервис AI-аудита сайта по одной ссылке. Пользователь вводит URL, сервер открывает страницу в Puppeteer, снимает метрики PageSpeed/CrUX, делает пассивную проверку безопасности и отправляет данные в LLM. Модель возвращает JSON-отчёт: общая оценка, главные проблемы, SEO, UX/UI, план работ и прогноз. Один аудит стоит один кредит. Кредиты покупаются через ЮKassa, первый аудит бесплатный.
+
+Владелец — Илья. Общаемся по-русски, правки только после его «одобряю», выкладку запускаем только по его команде.
+
+## Стек
+
+- **backend/**: Node 20+ (локально 22), Express 4, MongoDB (mongoose 8), passport (Google OAuth, без сессий), JWT, Puppeteer 22, axios, pdfkit (шрифт DejaVu из `dejavu-fonts-ttf`), helmet, express-rate-limit, SDK `openai` (обращается к AITunnel, OpenAI-совместимому API).
+- **frontend/**: Vue 3 (`<script setup>`), Vite 5, Pinia, vue-router 4, vue-i18n 9 (ru/en), axios, SCSS. GA4 подключён в `index.html`.
+- **Оплата:** ЮKassa (redirect + HTTP-уведомления). Lemon Squeezy удалён.
+
+## Локальный запуск
+
+```bash
+# бэкенд
+cd backend
+cp .env.example .env   # заполнить значения
+npm install
+npm run dev            # nodemon, порт 5000
+npm test               # node:test, без базы и внешних API
+
+# фронтенд (в другом терминале)
+cd frontend
+npm install
+npm run dev            # http://localhost:5173, /api проксируется на :5000
+npm run build          # сборка в frontend/dist
+```
+
+Важно: в локальном `backend/.env` может лежать продовая строка `MONGODB_URI`. Не запускайте локальный сервер на боевой базе без необходимости, для экспериментов используйте отдельную базу.
+
+## Структура
+
+```
+backend/
+  server.js               createApp() + start(): helmet, CORS, rate limit, маршруты, health, обработчик ошибок
+  config/env.js           проверка обязательных env, intEnv()
+  config/plans.js         тарифы (сумма, кредиты) — единый источник правды
+  config/passport.js      Google OAuth (session: false)
+  middleware/auth.js      проверка JWT (Bearer)
+  models/                 User, Audit (status: processing|done|failed), Payment
+  routes/auth.js          register / login / google / profile
+  routes/audit.js         run (202, фоновый запуск), список, один аудит, удаление, PDF
+  routes/payment.js       create, webhook/yookassa, history
+  routes/webhook.js       старый адрес /webhook/yookassa → тот же обработчик
+  services/auditRunner.js фоновое выполнение, возврат кредита при ошибке, восстановление зависших
+  services/crawlerService.js  Puppeteer (не больше CRAWLER_CONCURRENCY одновременно, SSRF-фильтр запросов)
+  services/metricsService.js  PageSpeed + CrUX; при сбое null, а не выдуманные значения
+  services/aiService.js   промпт (ru/en), вызов модели, разбор и проверка JSON, один повтор
+  services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
+  services/paymentService.js  обработка уведомлений ЮKassa (перепроверка через API, идемпотентно)
+  services/yookassaService.js createPayment / getPayment
+  services/pdfService.js  PDF-отчёт
+  services/signupBonus.js бесплатные кредиты при регистрации с лимитом по IP
+  utils/                  urlGuard (SSRF), safeHttp, limiter, aiJson, logger, email
+  test/                   node:test
+frontend/src/
+  api.js                  axios: токен, перехват 401, коды ошибок → тексты, скачивание PDF
+  store.js                Pinia: token, user, audits
+  router.js               маршруты, защита meta.auth, 404
+  views/                  Home, Login, Register, AuthCallback, Dashboard, AuditResult, Pricing, юр. страницы, NotFound
+  components/             блоки главной (Hero, Features, Cta, AuditDemo), Navbar, Footer
+  locales/ru.json, en.json  ключи в обоих файлах должны совпадать
+deploy/
+  deploy.sh               выкладка на сервере (git pull → npm ci → тесты → build → pm2 reload → health)
+  ecosystem.config.js     pm2, один экземпляр (fork)
+  nginx.example.conf      пример, на сервере не применён
+```
+
+## Как работает аудит
+
+1. `POST /api/audit/run`: URL нормализуется и проверяется (`utils/urlGuard.js`, запрещены localhost, внутренние сети, метаданные облака и нестандартные порты). Кредит списывается атомарно (`findOneAndUpdate` с `credits >= 1`), создаётся Audit со статусом `processing`, ответ 202.
+2. `auditRunner` параллельно запускает краулер, PageSpeed и проверку безопасности, затем вызывает ИИ. При успехе ставит `done`. При любой ошибке ставит `failed` с `errorCode` и возвращает кредит ровно один раз (флаг `creditRefunded`).
+3. Фронтенд опрашивает `GET /api/audit/:id` каждые 4 секунды.
+4. Каждые 5 минут и при старте сервера аудиты, которые висят в `processing` дольше таймаута, переводятся в `failed` с возвратом кредита.
+
+Коды ошибок (`site_unreachable`, `ai_failed`, `ai_invalid`, `timeout`, `internal`) переводятся на фронтенде через `result.failed.reasons.*`. Коды ошибок API переводятся через `errors.*`.
+
+## Оплата
+
+- Тарифы описаны в `backend/config/plans.js`: `single` — 999 ₽ за 1 кредит, `monthly` — 2 990 ₽ за 5 кредитов. Ключ `monthly` исторический: это пакет, а не подписка.
+- `POST /api/payment/create` создаёт платёж в ЮKassa и запись Payment (`pending`).
+- Уведомления принимаются на `/api/payment/webhook/yookassa` и `/webhook/yookassa`. Из тела берётся только id. Платёж перечитывается через API ЮKassa, сверяются статус, сумма и валюта. Кредиты начисляются один раз (атомарная отметка `creditedAt`).
+- Чек 54-ФЗ отправляется только при `YOOKASSA_SEND_RECEIPT=true`.
+
+## Переменные окружения (backend/.env)
+
+Обязательные: `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, `AITUNNEL_API_KEY`.
+Для оплаты и функций: `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
+Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_MODEL`, `AI_MAX_TOKENS`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
+Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`.
+
+У фронтенда переменных окружения нет. ID GA4 прописан в `frontend/index.html`.
+
+## Деплой
+
+Сервер — VPS: nginx отдаёт `frontend/dist` и проксирует `/api` и `/webhook` на бэкенд `:5000`, бэкенд работает под pm2. Точные пути и имя процесса на сервере в репозитории не зафиксированы. Перед первой выкладкой через `deploy.sh` нужно сверить их с сервером.
+
+1. Локально: `cd backend && npm test`, `cd frontend && npm run build`, затем закоммитить и запушить.
+2. На сервере из корня репозитория: `bash deploy/deploy.sh`. Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
+3. Откат: `git checkout <предыдущий коммит> && bash deploy/deploy.sh`. Скрипт печатает этот коммит в начале.
+
+Puppeteer на Linux требует системные библиотеки Chromium и запускается с `--no-sandbox`.
+
+После первой выкладки этой версии:
+- убедиться, что в кабинете ЮKassa указан адрес уведомлений на один из двух путей и включено событие `payment.succeeded` (и `payment.canceled`);
+- сделать один тестовый платёж и проверить начисление;
+- если nginx не проксирует `/webhook/`, использовать `/api/payment/webhook/yookassa`.
+
+## Правила работы
+
+- Сначала план, правки только после «одобряю». Коммиты раздельные: Backend, Frontend, Deploy, Docs.
+- Не выводить и не коммитить `.env` и ключи.
+- Без команды Ильи не выкладывать, не менять nginx и `.env` на сервере, не запускать миграции данных.
+- Тексты для пользователей: без рекламного тона и без выдуманных цифр, отзывов и кейсов.
+- Добавляя ключ в `locales/ru.json`, добавляйте его и в `en.json`.
+
+## Известные ограничения
+
+- Очередь Puppeteer и фоновые задачи живут в памяти процесса, поэтому бэкенд должен работать в одном экземпляре. Для масштабирования нужна внешняя очередь (например, BullMQ + Redis).
+- Этапы прогресса на странице аудита примерные (считаются по времени), сервер этапы не отдаёт.
+- Проверка безопасности пассивная. XSS и SQL-инъекции не ищутся, в отчёте это сказано прямо.
+- Аудит смотрит только одну страницу (переданный URL), а не весь сайт.
+- Поле `translations` в старых аудитах не используется. Отчёт формируется на языке, выбранном при запуске.
+- В старых аудитах (до декабря 2026) оценка безопасности считалась по ошибочной формуле (максимум около 27/100) и может содержать выдуманные метрики PageSpeed. Пересчёт не делался.
+- Стоимость одного аудита зависит от `AI_MODEL` и `AI_MAX_TOKENS`. Расход токенов пишется в лог (`ИИ ответил за ...`). По умолчанию стоит дорогая модель с большим лимитом вывода.
+- Юридические тексты (оферта, политика, реквизиты) не проверялись юристом.
+- В `.kimi-code/AGENTS.md` лежат заметки другого ассистента: проект был приостановлен, а авторизация, кредиты и AI-отчёты переиспользованы в SellerPulse.
