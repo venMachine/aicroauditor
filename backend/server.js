@@ -2,42 +2,89 @@ require('dotenv').config()
 const express = require('express')
 const mongoose = require('mongoose')
 const cors = require('cors')
-const session = require('express-session')
+const helmet = require('helmet')
+const rateLimit = require('express-rate-limit')
 const passport = require('passport')
-require('./config/passport')(passport)
+const { validateEnv, intEnv } = require('./config/env')
+const logger = require('./utils/logger')
 
-const app = express()
+function createApp() {
+  require('./config/passport')(passport)
 
-// Session (для Passport)
-app.use(session({
-  secret: process.env.JWT_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  cookie: { maxAge: 24 * 60 * 60 * 1000 } // 24 часа
-}))
+  const app = express()
+  // За nginx: доверяем одному прокси, чтобы req.ip был IP клиента (нужно для rate limit)
+  app.set('trust proxy', intEnv('TRUST_PROXY', 1))
+  app.disable('x-powered-by')
 
-// Passport
-app.use(passport.initialize())
-app.use(passport.session())
+  app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }))
+  app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }))
+  app.use(express.json({ limit: '200kb' }))
+  app.use(passport.initialize())
 
-// Middleware
-app.use(cors({ 
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-  credentials: true 
-}))
-app.use(express.json())
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Слишком много попыток. Попробуйте через 15 минут.', code: 'rate_limited' }
+  })
+  const paymentLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false })
 
-// MongoDB
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log(' MongoDB connected'))
-  .catch(err => console.error(' MongoDB error:', err))
+  app.get('/api/health', (req, res) => {
+    const db = mongoose.connection.readyState === 1
+    res.status(db ? 200 : 503).json({ ok: db, db: db ? 'connected' : 'disconnected', uptime: Math.round(process.uptime()) })
+  })
 
-// Routes
-app.use('/api/auth', require('./routes/auth'))
-app.use('/api/audit', require('./routes/audit'))
-app.use('/api/payment', require('./routes/payment'))
-app.use('/webhook', require('./routes/webhook'))
+  app.use('/api/auth/login', authLimiter)
+  app.use('/api/auth/register', authLimiter)
+  app.use('/api/auth', require('./routes/auth'))
+  app.use('/api/audit', require('./routes/audit'))
+  app.use('/api/payment/create', paymentLimiter)
+  app.use('/api/payment', require('./routes/payment'))
+  app.use('/webhook', require('./routes/webhook'))
 
-app.listen(process.env.PORT || 5000, () => {
-  console.log(` Server running on port ${process.env.PORT || 5000}`)
-})
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found', code: 'not_found' }))
+
+  // Единый обработчик ошибок: наружу — без внутренних деталей
+  app.use((err, req, res, next) => {
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Некорректный JSON', code: 'bad_json' })
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Слишком большой запрос', code: 'too_large' })
+    logger.error('Необработанная ошибка:', err.stack || err.message)
+    if (res.headersSent) return next(err)
+    res.status(500).json({ error: 'Ошибка сервера', code: 'internal' })
+  })
+
+  return app
+}
+
+async function start() {
+  validateEnv(logger)
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 })
+  logger.info('MongoDB подключена')
+
+  const { recoverStuckAudits } = require('./services/auditRunner')
+  await recoverStuckAudits().catch(e => logger.error('recoverStuckAudits:', e.message))
+  setInterval(() => recoverStuckAudits().catch(e => logger.error('recoverStuckAudits:', e.message)), 5 * 60 * 1000).unref()
+
+  const port = process.env.PORT || 5000
+  const server = createApp().listen(port, () => logger.info(`Сервер запущен на порту ${port}`))
+
+  const shutdown = signal => {
+    logger.info(`Получен ${signal}, останавливаюсь...`)
+    server.close(() => mongoose.disconnect().finally(() => process.exit(0)))
+    setTimeout(() => process.exit(1), 10000).unref()
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
+}
+
+process.on('unhandledRejection', err => logger.error('unhandledRejection:', err?.stack || err))
+
+if (require.main === module) {
+  start().catch(err => {
+    logger.error('Не удалось запустить сервер:', err.message)
+    process.exit(1)
+  })
+}
+
+module.exports = { createApp }

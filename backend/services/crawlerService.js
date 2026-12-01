@@ -1,54 +1,77 @@
 const puppeteer = require('puppeteer')
+const { assertSafeUrl } = require('../utils/urlGuard')
+const { createLimiter } = require('../utils/limiter')
+const { intEnv } = require('../config/env')
 
-async function captureAndExtract(url) {
+// Не больше N браузеров одновременно — иначе сервер падает по памяти
+const limit = createLimiter(intEnv('CRAWLER_CONCURRENCY', 2))
 
-  const browser = await puppeteer.launch({ 
+async function crawl(url) {
+  const browser = await puppeteer.launch({
     headless: 'new',
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    timeout: 30000
   })
-  const page = await browser.newPage()
-  await page.setViewport({ width: 1920, height: 1080 })
 
   try {
-    await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 })
+    const page = await browser.newPage()
+    await page.setViewport({ width: 1920, height: 1080 })
+    page.setDefaultTimeout(30000)
 
-    const pageData = await page.evaluate(() => {
-      const headlines = Array.from(document.querySelectorAll('h1, h2, h3')).map(el => el.innerText.trim())
-      const buttons = Array.from(document.querySelectorAll('button, a.button, .btn')).map(el => el.innerText.trim())
-      const paragraphs = Array.from(document.querySelectorAll('p')).map(el => el.innerText.trim()).slice(0, 15)
-      
-      const metaTags = {
-        title: document.querySelector('title')?.innerText || 'нет данных',
-        description: document.querySelector('meta[name="description"]')?.getAttribute('content') || 'нет данных',
-        robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || 'нет данных'
-      }
-      
-      const images = Array.from(document.querySelectorAll('img')).map(img => ({
-        src: img.getAttribute('src') || 'нет данных',
-        alt: img.getAttribute('alt') || 'нет данных',
-        loading: img.getAttribute('loading') || 'нет данных'
-      })).slice(0, 20)
-      
-      const links = Array.from(document.querySelectorAll('a')).map(a => ({
-        href: a.getAttribute('href') || 'нет данных',
-        text: a.innerText.trim().slice(0, 50)
-      })).slice(0, 30)
-
-      return { 
-        headlines, 
-        buttons, 
-        paragraphs, 
-        metaTags, 
-        images, 
-        links 
+    // Каждый запрос страницы (включая редиректы) проверяем на SSRF
+    await page.setRequestInterception(true)
+    page.on('request', async request => {
+      try {
+        const reqUrl = request.url()
+        if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) return request.continue()
+        if (request.resourceType() === 'media') return request.abort()
+        await assertSafeUrl(reqUrl)
+        request.continue()
+      } catch {
+        request.abort('blockedbyclient').catch(() => {})
       }
     })
 
-    await browser.close()
+    const response = await page.goto(url, { waitUntil: 'networkidle2', timeout: 45000 })
+    if (!response) throw new Error('Пустой ответ сайта')
+    if (response.status() >= 400) throw new Error(`Сайт ответил кодом ${response.status()}`)
+
+    const pageData = await page.evaluate(() => {
+      const text = el => (el.innerText || '').trim()
+      const headlines = Array.from(document.querySelectorAll('h1, h2, h3')).map(text).filter(Boolean).slice(0, 30)
+      const buttons = Array.from(document.querySelectorAll('button, a.button, .btn, [role="button"], input[type="submit"]'))
+        .map(el => text(el) || el.value || '').filter(Boolean).slice(0, 30)
+      const paragraphs = Array.from(document.querySelectorAll('p')).map(text).filter(Boolean).slice(0, 15)
+      const metaTags = {
+        title: document.title || null,
+        description: document.querySelector('meta[name="description"]')?.getAttribute('content') || null,
+        robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || null
+      }
+      const images = Array.from(document.querySelectorAll('img')).slice(0, 20).map(img => ({
+        src: img.getAttribute('src') || null,
+        alt: img.getAttribute('alt'),
+        loading: img.getAttribute('loading') || null
+      }))
+      const links = Array.from(document.querySelectorAll('a')).slice(0, 30).map(a => ({
+        href: a.getAttribute('href') || null,
+        text: text(a).slice(0, 50)
+      }))
+      return { headlines, buttons, paragraphs, metaTags, images, links }
+    })
+
     return { textData: pageData }
+  } finally {
+    await browser.close().catch(() => {})
+  }
+}
+
+async function captureAndExtract(url) {
+  try {
+    return await limit(() => crawl(url))
   } catch (error) {
-    await browser.close()
-    throw new Error('Не удалось загрузить сайт: ' + error.message)
+    const err = new Error('Не удалось загрузить сайт: ' + error.message)
+    err.code = 'site_unreachable'
+    throw err
   }
 }
 

@@ -1,85 +1,64 @@
 const axios = require('axios')
+const crypto = require('crypto')
 
-class YooKassaService {
-  constructor() {
-    this.shopId = process.env.YOKASSA_SHOP_ID
-    this.secretKey = process.env.YOKASSA_SECRET_KEY
-    this.baseUrl = 'https://api.yookassa.ru/v3'
+const BASE_URL = 'https://api.yookassa.ru/v3'
+
+function authHeader() {
+  const { YOKASSA_SHOP_ID, YOKASSA_SECRET_KEY } = process.env
+  if (!YOKASSA_SHOP_ID || !YOKASSA_SECRET_KEY) throw new Error('ЮKassa не настроена (YOKASSA_SHOP_ID / YOKASSA_SECRET_KEY)')
+  return 'Basic ' + Buffer.from(`${YOKASSA_SHOP_ID}:${YOKASSA_SECRET_KEY}`).toString('base64')
+}
+
+// Создаёт платёж. receiptEmail передаётся, только если включены чеки 54-ФЗ (YOOKASSA_SEND_RECEIPT=true).
+async function createPayment({ amount, description, userId, plan, receiptEmail }) {
+  const body = {
+    amount: { value: amount.toFixed(2), currency: 'RUB' },
+    capture: true,
+    confirmation: {
+      type: 'redirect',
+      return_url: `${process.env.FRONTEND_URL}/dashboard?payment=success`
+    },
+    description,
+    metadata: { user_id: String(userId), plan }
   }
 
-  async createPayment(amount, description, userId, plan) {
-    try {
-      const auth = Buffer.from(`${this.shopId}:${this.secretKey}`).toString('base64')
-      
-      const response = await axios.post(
-        `${this.baseUrl}/payments`,
-        {
-          amount: {
-            value: amount,
-            currency: 'RUB'
-          },
-          capture: true,
-          confirmation: {
-            type: 'redirect',
-            return_url: `${process.env.FRONTEND_URL}/dashboard?payment=success`
-          },
-          description: description,
-          metadata: {
-            user_id: userId,
-            plan: plan
-          }
-        },
-        {
-          headers: {
-            'Authorization': `Basic ${auth}`,
-            'Content-Type': 'application/json',
-            'Idempotence-Key': `${Date.now()}-${userId}`
-          }
-        }
-      )
-
-      return {
-        success: true,
-        paymentUrl: response.data.confirmation.confirmation_url,
-        paymentId: response.data.id
-      }
-
-    } catch (error) {
-      console.error('❌ Ошибка ЮKassa:', error.response?.data || error.message)
-      return {
-        success: false,
-        error: error.response?.data?.description || 'Ошибка оплаты'
-      }
+  if (process.env.YOOKASSA_SEND_RECEIPT === 'true' && receiptEmail) {
+    body.receipt = {
+      customer: { email: receiptEmail },
+      items: [{
+        description: description.slice(0, 128),
+        quantity: '1.00',
+        amount: { value: amount.toFixed(2), currency: 'RUB' },
+        vat_code: Number(process.env.YOOKASSA_VAT_CODE || 1),
+        payment_mode: 'full_payment',
+        payment_subject: 'service'
+      }]
     }
   }
 
-  async handleWebhook(event) {
-    try {
-      const object = event.object
-      
-      if (object.status === 'succeeded') {
-        const { user_id, plan } = object.metadata
-        
-        if (!user_id) {
-          console.error('❌ Нет user_id в метаданных')
-          return { success: false, error: 'No user_id' }
-        }
-
-        return {
-          success: true,
-          userId: user_id,
-          plan: plan,
-          paymentId: object.id
-        }
-      }
-
-      return { success: true }
-
-    } catch (error) {
-      console.error('❌ Ошибка обработки вебхука ЮKassa:', error)
-      return { success: false, error: error.message }
+  const response = await axios.post(`${BASE_URL}/payments`, body, {
+    timeout: 15000,
+    headers: {
+      Authorization: authHeader(),
+      'Content-Type': 'application/json',
+      'Idempotence-Key': crypto.randomUUID()
     }
+  })
+
+  return {
+    paymentId: response.data.id,
+    paymentUrl: response.data.confirmation?.confirmation_url,
+    status: response.data.status
   }
 }
 
-module.exports = YooKassaService
+// Получает платёж напрямую из API ЮKassa — единственный надёжный источник статуса.
+async function getPayment(paymentId) {
+  const response = await axios.get(`${BASE_URL}/payments/${encodeURIComponent(paymentId)}`, {
+    timeout: 15000,
+    headers: { Authorization: authHeader() }
+  })
+  return response.data
+}
+
+module.exports = { createPayment, getPayment }

@@ -4,86 +4,103 @@ const jwt = require('jsonwebtoken')
 const passport = require('passport')
 const User = require('../models/User')
 const auth = require('../middleware/auth')
+const { grantSignupCredits } = require('../services/signupBonus')
+const logger = require('../utils/logger')
+const { emailQuery } = require('../utils/email')
 
 const router = express.Router()
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const findByEmail = email => User.findOne(emailQuery(email))
+
+const signToken = userId => jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' })
+const publicUser = u => ({ id: u._id, email: u.email, credits: u.credits, name: u.name, avatar: u.avatar })
+
+function readCredentials(body) {
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+  const password = typeof body?.password === 'string' ? body.password : ''
+  return { email, password }
+}
 
 // ===== РЕГИСТРАЦИЯ (EMAIL/PASSWORD) =====
 router.post('/register', async (req, res) => {
   try {
-    const { email, password } = req.body
-    const existing = await User.findOne({ email })
-    if (existing) return res.status(400).json({ error: 'Email already exists' })
+    const { email, password } = readCredentials(req.body)
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return res.status(400).json({ error: 'Некорректный email', code: 'invalid_email' })
+    }
+    if (password.length < 8 || password.length > 128) {
+      return res.status(400).json({ error: 'Пароль должен быть от 8 до 128 символов', code: 'weak_password' })
+    }
+
+    const existing = await findByEmail(email)
+    if (existing) return res.status(400).json({ error: 'Этот email уже зарегистрирован', code: 'email_exists' })
 
     const hashed = await bcrypt.hash(password, 10)
-    const user = new User({ email, password: hashed })
-    await user.save()
+    const user = await User.create({ email, password: hashed, registrationIp: req.ip })
+    await grantSignupCredits(user, req.ip)
 
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' })
-    res.json({ token, user: { id: user._id, email: user.email, credits: user.credits } })
+    res.json({ token: signToken(user._id), user: publicUser(user) })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    if (err.code === 11000) return res.status(400).json({ error: 'Этот email уже зарегистрирован', code: 'email_exists' })
+    logger.error('Ошибка регистрации:', err.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 
 // ===== ЛОГИН (EMAIL/PASSWORD) =====
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body
-    const user = await User.findOne({ email })
-    if (!user) return res.status(400).json({ error: 'Invalid credentials' })
+    const { email, password } = readCredentials(req.body)
+    if (!email || !password) return res.status(400).json({ error: 'Неверный email или пароль', code: 'invalid_credentials' })
 
-    const match = await bcrypt.compare(password, user.password)
-    if (!match) return res.status(400).json({ error: 'Invalid credentials' })
+    const user = await findByEmail(email)
+    // У пользователей Google пароля нет (или в старых записях лежит не bcrypt-хэш)
+    const hasHash = typeof user?.password === 'string' && user.password.startsWith('$2')
+    const match = hasHash ? await bcrypt.compare(password, user.password) : false
+    if (!match) {
+      const code = user && !hasHash && user.googleId ? 'use_google' : 'invalid_credentials'
+      const error = code === 'use_google' ? 'Этот аккаунт создан через Google — войдите через Google' : 'Неверный email или пароль'
+      return res.status(400).json({ error, code })
+    }
 
-    const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' })
-    res.json({ token, user: { id: user._id, email: user.email, credits: user.credits } })
+    res.json({ token: signToken(user._id), user: publicUser(user) })
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    logger.error('Ошибка входа:', err.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 
 // ===== GOOGLE AUTH =====
-router.get('/google', passport.authenticate('google', { 
-  scope: ['profile', 'email'] 
-}))
+const googleEnabled = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 
-router.get('/google/callback', 
-  passport.authenticate('google', { 
-    failureRedirect: `${process.env.FRONTEND_URL}/login?error=google_auth_failed`,
-    session: true 
-  }),
-  (req, res) => {
-    // Успешная авторизация — редирект на фронтенд с токеном
-    const token = jwt.sign({ userId: req.user._id }, process.env.JWT_SECRET, { expiresIn: '7d' })
-    res.redirect(`${process.env.FRONTEND_URL}/auth/callback?token=${token}`)
-  }
-)
-
-// ===== ПРОВЕРКА GOOGLE АВТОРИЗАЦИИ =====
-router.get('/google/status', (req, res) => {
-  if (req.user) {
-    res.json({ 
-      authenticated: true, 
-      user: { 
-        id: req.user._id, 
-        email: req.user.email, 
-        credits: req.user.credits,
-        name: req.user.name,
-        avatar: req.user.avatar
-      } 
-    })
-  } else {
-    res.json({ authenticated: false })
-  }
+router.get('/google', (req, res, next) => {
+  if (!googleEnabled()) return res.redirect(`${process.env.FRONTEND_URL}/login?error=google_auth_failed`)
+  passport.authenticate('google', { scope: ['profile', 'email'], session: false })(req, res, next)
 })
 
-// ===== ПОЛУЧИТЬ ПРОФИЛЬ =====
+router.get('/google/callback', (req, res, next) => {
+  if (!googleEnabled()) return res.redirect(`${process.env.FRONTEND_URL}/login?error=google_auth_failed`)
+  passport.authenticate('google', { session: false }, (err, user) => {
+    if (err || !user) {
+      if (err) logger.error('Ошибка Google OAuth:', err.message)
+      return res.redirect(`${process.env.FRONTEND_URL}/login?error=google_auth_failed`)
+    }
+    // Токен передаём во фрагменте (#), чтобы он не попадал в логи сервера, Referer и аналитику
+    res.redirect(`${process.env.FRONTEND_URL}/auth/callback#token=${encodeURIComponent(signToken(user._id))}`)
+  })(req, res, next)
+})
+
+// ===== ПРОФИЛЬ =====
 router.get('/profile', auth, async (req, res) => {
   try {
     const user = await User.findById(req.userId).select('-password')
+    if (!user) return res.status(401).json({ error: 'Unauthorized' })
     res.json(user)
   } catch (err) {
-    res.status(500).json({ error: err.message })
+    logger.error('Ошибка профиля:', err.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 

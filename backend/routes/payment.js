@@ -1,104 +1,82 @@
 const express = require('express')
-const router = express.Router()
 const auth = require('../middleware/auth')
 const User = require('../models/User')
-// const LemonSqueezyService = require('../services/lemonsqueezyService') // 👈 ВРЕМЕННО ОТКЛЮЧИЛИ
-const YooKassaService = require('../services/yookassaService')
+const Payment = require('../models/Payment')
+const yookassa = require('../services/yookassaService')
+const { processYookassaNotification } = require('../services/paymentService')
+const { PLANS } = require('../config/plans')
+const logger = require('../utils/logger')
 
-// const lemonService = new LemonSqueezyService() // 👈 ВРЕМЕННО ОТКЛЮЧИЛИ
-const yookassaService = new YooKassaService()
+const router = express.Router()
 
 // ===== СОЗДАНИЕ ПЛАТЕЖА =====
 router.post('/create', auth, async (req, res) => {
+  const planKey = req.body?.plan
+  const plan = typeof planKey === 'string' ? PLANS[planKey] : null
+  if (!plan) return res.status(400).json({ error: 'Неверный тариф', code: 'invalid_plan' })
+
   try {
-    const { plan } = req.body // currency больше не нужен
-    const userId = req.userId
+    const user = await User.findById(req.userId)
+    if (!user) return res.status(401).json({ error: 'Unauthorized' })
 
-    const plans = {
-      single: { 
-        amount: 999, 
-        label: 'Разовый аудит'
-      },
-      monthly: { 
-        amount: 2990,
-        label: 'Подписка на месяц'
-      }
-    }
-
-    const planData = plans[plan]
-    if (!planData) {
-      return res.status(400).json({ error: 'Неверный план' })
-    }
-
-    // 👇 ТОЛЬКО ЮKassa
-    const result = await yookassaService.createPayment(
-      planData.amount,
-      planData.label,
-      userId,
-      plan
-    )
-
-    if (!result.success) {
-      return res.status(400).json({ error: result.error })
-    }
-
-    return res.json({
-      paymentUrl: result.paymentUrl,
-      paymentId: result.paymentId,
-      provider: 'yookassa'
+    const result = await yookassa.createPayment({
+      amount: plan.amount,
+      description: plan.label,
+      userId: user._id,
+      plan: planKey,
+      receiptEmail: user.email
     })
 
+    await Payment.create({
+      userId: user._id,
+      externalId: result.paymentId,
+      amount: plan.amount,
+      plan: planKey,
+      credits: plan.credits,
+      status: 'pending'
+    })
+
+    res.json({ paymentUrl: result.paymentUrl, paymentId: result.paymentId, provider: 'yookassa' })
   } catch (error) {
-    console.error('❌ Ошибка создания платежа:', error)
-    res.status(500).json({ error: 'Ошибка создания платежа' })
+    logger.error('Ошибка создания платежа:', error.response?.data || error.message)
+    res.status(502).json({ error: 'Не удалось создать платёж. Попробуйте ещё раз через минуту.', code: 'payment_create_failed' })
   }
 })
 
-// ===== ВЕБХУК ЮKASSA =====
-router.post('/webhook/yookassa', async (req, res) => {
+// ===== УВЕДОМЛЕНИЕ ЮKASSA =====
+// Используется и по адресу /api/payment/webhook/yookassa, и по /webhook/yookassa (см. routes/webhook.js)
+async function yookassaWebhook(req, res) {
   try {
-    const event = req.body
-    
-    if (event.object && event.object.status) {
-      const result = await yookassaService.handleWebhook(event)
-      
-      if (!result.success) {
-        return res.status(400).json({ error: result.error })
-      }
-
-      if (result.userId) {
-        const user = await User.findById(result.userId)
-        
-        if (user) {
-          const credits = result.plan === 'single' ? 1 : 5
-          user.credits += credits
-          await user.save()
-          console.log(`✅ Пользователь ${result.userId} получил ${credits} кредитов (ЮKassa)`)
-        }
-      }
-    }
-
+    const result = await processYookassaNotification(req.body, {
+      getPayment: yookassa.getPayment,
+      Payment,
+      User,
+      logger
+    })
+    if (!result.ok) return res.status(400).json({ error: result.reason })
     res.status(200).json({ success: true })
-
   } catch (error) {
-    console.error('❌ Ошибка вебхука ЮKassa:', error)
+    // 500 — ЮKassa повторит уведомление позже
+    logger.error('Ошибка обработки уведомления ЮKassa:', error.response?.data || error.message)
     res.status(500).json({ error: 'Internal error' })
   }
-})
+}
 
-//  ВЕБХУК LEMON SQUEEZY — ВРЕМЕННО ОТКЛЮЧИЛИ
-// router.post('/webhook/lemonsqueezy', async (req, res) => {
-//   ...
-// })
+router.post('/webhook/yookassa', yookassaWebhook)
 
-// ===== ПРОВЕРКА СТАТУСА ПЛАТЕЖА =====
-router.get('/status/:id', auth, async (req, res) => {
+// ===== ИСТОРИЯ ПЛАТЕЖЕЙ ПОЛЬЗОВАТЕЛЯ =====
+router.get('/history', auth, async (req, res) => {
   try {
-    res.json({ status: 'pending' })
+    const payments = await Payment.find({ userId: req.userId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .select('amount currency plan credits status createdAt')
+    res.json(payments)
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    logger.error('Ошибка истории платежей:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 
 module.exports = router
-
+module.exports.yookassaWebhook = yookassaWebhook

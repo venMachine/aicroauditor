@@ -1,34 +1,41 @@
 const GoogleStrategy = require('passport-google-oauth20').Strategy
 const User = require('../models/User')
+const { grantSignupCredits } = require('../services/signupBonus')
+const { emailQuery } = require('../utils/email')
 
-module.exports = function(passport) {
+module.exports = function (passport) {
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) return
+
   passport.use(
     new GoogleStrategy(
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL: '/api/auth/google/callback',
-        proxy: true
+        proxy: true,
+        passReqToCallback: true
       },
-      async (accessToken, refreshToken, profile, done) => {
+      async (req, accessToken, refreshToken, profile, done) => {
         try {
-          // Проверяем, есть ли пользователь с таким email
-          const email = profile.emails[0].value
-          let user = await User.findOne({ email })
+          const email = profile.emails?.[0]?.value?.toLowerCase()
+          if (!email) return done(null, false)
 
+          let user = await User.findOne(emailQuery(email))
           if (!user) {
-            // Создаём нового пользователя
-            user = new User({
-              email: email,
-              password: 'google_oauth_' + profile.id, // пароль не используется
+            user = await User.create({
+              email,
+              password: null,
               credits: 0,
               googleId: profile.id,
-              name: profile.displayName,
-              avatar: profile.photos?.[0]?.value || null
+              name: profile.displayName || '',
+              avatar: profile.photos?.[0]?.value || '',
+              registrationIp: req.ip
             })
+            await grantSignupCredits(user, req.ip)
+          } else if (!user.googleId) {
+            user.googleId = profile.id
             await user.save()
           }
-
           return done(null, user)
         } catch (err) {
           return done(err, null)
@@ -36,18 +43,4 @@ module.exports = function(passport) {
       }
     )
   )
-
-  // Сериализация пользователя в сессию
-  passport.serializeUser((user, done) => {
-    done(null, user.id)
-  })
-
-  passport.deserializeUser(async (id, done) => {
-    try {
-      const user = await User.findById(id)
-      done(null, user)
-    } catch (err) {
-      done(err, null)
-    }
-  })
 }

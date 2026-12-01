@@ -1,387 +1,138 @@
 const express = require('express')
+const mongoose = require('mongoose')
+const rateLimit = require('express-rate-limit')
 const auth = require('../middleware/auth')
 const Audit = require('../models/Audit')
 const User = require('../models/User')
-const { auditWebsite } = require('../services/aiService')
-const { captureAndExtract } = require('../services/crawlerService')
-const { getPageSpeedMetrics } = require('../services/metricsService')
-const PDFDocument = require('pdfkit') // 👈 ДОБАВЬ ЭТУ СТРОКУ
+const { normalizeUrl, assertSafeUrl } = require('../utils/urlGuard')
+const { runAuditJob } = require('../services/auditRunner')
+const { buildAuditPdf } = require('../services/pdfService')
+const { intEnv } = require('../config/env')
+const logger = require('../utils/logger')
 
 const router = express.Router()
 
+const URL_ERRORS = {
+  invalid_url: 'Некорректный адрес сайта',
+  unsafe_url: 'Этот адрес нельзя проверить (внутренняя сеть или запрещённый порт)',
+  unresolvable_url: 'Не удалось найти сайт по этому адресу — проверьте домен'
+}
+
+const runLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: intEnv('AUDIT_RUNS_PER_HOUR', 10),
+  keyGenerator: req => req.userId,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Слишком много запусков. Попробуйте через час.', code: 'rate_limited' }
+})
+
+const validId = (req, res, next) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found', code: 'not_found' })
+  next()
+}
+
 // ===== ЗАПУСК АУДИТА =====
-router.post('/run', auth, async (req, res) => {
+// Отвечает сразу (202) — анализ идёт в фоне, клиент опрашивает GET /api/audit/:id
+router.post('/run', auth, runLimiter, async (req, res) => {
+  const language = req.body?.language === 'en' ? 'en' : 'ru'
+
+  let url
   try {
-    const { url, language = 'ru' } = req.body
-    
-    console.log('========================================')
-    console.log('📥 ПОЛУЧЕН ЗАПРОС НА АУДИТ')
-    console.log('🔗 URL:', url)
-    console.log('🌐 Язык:', language)
-    console.log('========================================')
-    
-    if (!url) {
-      return res.status(400).json({ error: 'URL не указан' })
-    }
-
-    const user = await User.findById(req.userId)
-    
-    if (user.credits < 1) {
-      return res.status(403).json({ error: 'Недостаточно кредитов' })
-    }
-
-    console.log('🚀 Начинаю аудит сайта:', url)
-
-    console.log('🔍 Парсинг сайта...')
-    const { textData } = await captureAndExtract(url)
-
-    console.log('📊 Получение метрик PageSpeed...')
-    const metrics = await getPageSpeedMetrics(url)
-    console.log('📊 Метрики:', metrics)
-
-    console.log(`🤖 Отправка в AI (язык: ${language})...`)
-    const result = await auditWebsite(url, textData, metrics, language)
-    console.log('✅ Результат от AI получен')
-
-    const audit = new Audit({
-      userId: req.userId,
-      url,
-      score: result.score || 0,
-      recommendations: result.recommendations || [],
-      metrics: {
-        performance: metrics?.performance || 0,
-        accessibility: metrics?.accessibility || 0,
-        bestPractices: metrics?.bestPractices || 0,
-        seo: metrics?.seo || 0,
-        lcp: metrics?.lcp || 'нет данных',
-        cls: metrics?.cls || 'нет данных',
-        ttfb: metrics?.ttfb || 'нет данных',
-        inp: metrics?.inp || 'нет данных',
-        fcp: metrics?.fcp || 'нет данных'
-      },
-      fullReport: result,
-      language: language,
-      originalLanguage: language
-    })
-    await audit.save()
-
-    user.credits -= 1
-    await user.save()
-
-    console.log('✅ Аудит завершен, ID:', audit._id)
-    console.log('🌐 Язык сохранен:', audit.language)
-    console.log('========================================')
-    
-    res.json(audit)
-    
+    url = normalizeUrl(req.body?.url)
+    await assertSafeUrl(url)
   } catch (error) {
-    console.error('❌ Ошибка аудита:', error.message)
-    console.error('📋 Стек:', error.stack)
-    res.status(500).json({ 
-      error: 'Ошибка анализа: ' + error.message
-    })
+    const code = URL_ERRORS[error.code] ? error.code : 'invalid_url'
+    return res.status(400).json({ error: URL_ERRORS[code], code })
+  }
+
+  try {
+    const inProgress = await Audit.countDocuments({ userId: req.userId, status: 'processing' })
+    if (inProgress >= 3) {
+      return res.status(429).json({ error: 'Дождитесь завершения текущих аудитов', code: 'too_many_in_progress' })
+    }
+
+    // Атомарное списание: два параллельных запроса не смогут потратить один кредит дважды
+    const user = await User.findOneAndUpdate(
+      { _id: req.userId, credits: { $gte: 1 } },
+      { $inc: { credits: -1 } },
+      { new: true }
+    )
+    if (!user) return res.status(403).json({ error: 'Недостаточно кредитов', code: 'no_credits' })
+
+    let audit
+    try {
+      audit = await Audit.create({ userId: user._id, url, language, originalLanguage: language, status: 'processing' })
+    } catch (error) {
+      await User.updateOne({ _id: user._id }, { $inc: { credits: 1 } })
+      throw error
+    }
+
+    logger.info(`Аудит ${audit._id} запущен: ${url} (${language})`)
+    setImmediate(() => runAuditJob(audit._id).catch(e => logger.error('runAuditJob:', e.message)))
+
+    res.status(202).json({ _id: audit._id, status: audit.status, url, language, createdAt: audit.createdAt, credits: user.credits })
+  } catch (error) {
+    logger.error('Ошибка запуска аудита:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера', code: 'internal' })
   }
 })
 
-// ===== ПОЛУЧЕНИЕ ВСЕХ АУДИТОВ =====
+// ===== СПИСОК АУДИТОВ (без тяжёлого полного отчёта) =====
 router.get('/', auth, async (req, res) => {
   try {
-    const audits = await Audit.find({ userId: req.userId }).sort({ createdAt: -1 })
+    const audits = await Audit.find({ userId: req.userId })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .select('url score status errorCode language createdAt finishedAt')
     res.json(audits)
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    logger.error('Ошибка списка аудитов:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 
-// ===== ПОЛУЧЕНИЕ ОДНОГО АУДИТА =====
-router.get('/:id', auth, async (req, res) => {
+// ===== ОДИН АУДИТ =====
+router.get('/:id', auth, validId, async (req, res) => {
   try {
-    const lang = req.query.lang || 'ru'
-    
     const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId })
-    if (!audit) return res.status(404).json({ error: 'Not found' })
-    
-    if (lang !== audit.language && audit.translations && audit.translations[lang]) {
-      audit.fullReport = audit.translations[lang]
-    }
-    
+    if (!audit) return res.status(404).json({ error: 'Not found', code: 'not_found' })
     res.json(audit)
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    logger.error('Ошибка получения аудита:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 
-// ===== УДАЛЕНИЕ АУДИТА =====
-router.delete('/:id', auth, async (req, res) => {
+// ===== УДАЛЕНИЕ =====
+router.delete('/:id', auth, validId, async (req, res) => {
   try {
-    const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId })
-    if (!audit) return res.status(404).json({ error: 'Not found' })
-    await audit.deleteOne()
+    const result = await Audit.deleteOne({ _id: req.params.id, userId: req.userId, status: { $ne: 'processing' } })
+    if (!result.deletedCount) return res.status(404).json({ error: 'Not found', code: 'not_found' })
     res.json({ success: true })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    logger.error('Ошибка удаления аудита:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
   }
 })
 
-// ===== ДОБАВЛЕНИЕ КРЕДИТОВ =====
-router.post('/add-credits', auth, async (req, res) => {
-  try {
-    const { amount } = req.body
-    const user = await User.findById(req.userId)
-    user.credits += amount || 10
-    await user.save()
-    res.json({ credits: user.credits })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-// ===== ГЕНЕРАЦИЯ PDF =====
-router.post('/:id/pdf', auth, async (req, res) => {
+// ===== PDF =====
+router.post('/:id/pdf', auth, validId, async (req, res) => {
   try {
     const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId })
-    if (!audit) return res.status(404).json({ error: 'Audit not found' })
-
-    const report = audit.fullReport || {}
-    const isRu = req.body.lang === 'ru'
-    
-    const doc = new PDFDocument({
-      size: 'A4',
-      margins: { top: 40, bottom: 40, left: 50, right: 50 }
-    })
-
+    if (!audit) return res.status(404).json({ error: 'Audit not found', code: 'not_found' })
+    if (audit.status === 'processing' || audit.status === 'failed') {
+      return res.status(409).json({ error: 'Отчёт ещё не готов', code: 'not_ready' })
+    }
+    const lang = req.body?.lang === 'en' ? 'en' : (req.body?.lang === 'ru' ? 'ru' : audit.language)
     res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Content-Disposition', `attachment; filename=audit-report-${audit._id}.pdf`)
-
-    doc.pipe(res)
-
-    doc.fontSize(24)
-      .fillColor('#6c5ce7')
-      .text(isRu ? 'Отчет по аудиту сайта' : 'Website Audit Report', { align: 'center' })
-      .moveDown(0.5)
-
-    doc.fontSize(14)
-      .fillColor('#2d3436')
-      .text(audit.url, { align: 'center' })
-      .moveDown(0.5)
-
-    doc.fontSize(36)
-      .fillColor('#6c5ce7')
-      .text(`${audit.score} / 100`, { align: 'center' })
-      .moveDown(0.5)
-
-    doc.fontSize(10)
-      .fillColor('#636e72')
-      .text(`${isRu ? 'Дата аудита' : 'Audit Date'}: ${new Date(audit.createdAt).toLocaleString()}`, { align: 'center' })
-      .moveDown(1)
-
-    if (report.executive_summary) {
-      doc.addPage()
-      doc.fontSize(18).fillColor('#6c5ce7').text('Executive Summary', { underline: true }).moveDown(0.5)
-      
-      if (report.executive_summary.overall_assessment) {
-        doc.fontSize(11).fillColor('#2d3436').text(report.executive_summary.overall_assessment, {
-          width: 500,
-          align: 'justify'
-        }).moveDown(1)
-      }
-    }
-
-    if (audit.metrics) {
-      doc.addPage()
-      doc.fontSize(18).fillColor('#6c5ce7').text(isRu ? 'Технический аудит' : 'Technical Audit', { underline: true }).moveDown(0.5)
-
-      const metrics = audit.metrics
-      const metricLabels = {
-        performance: isRu ? 'Производительность' : 'Performance',
-        accessibility: isRu ? 'Доступность' : 'Accessibility',
-        bestPractices: isRu ? 'Лучшие практики' : 'Best Practices',
-        seo: 'SEO',
-        lcp: 'LCP',
-        cls: 'CLS',
-        ttfb: 'TTFB',
-        inp: 'INP',
-        fcp: 'FCP'
-      }
-
-      Object.keys(metricLabels).forEach(key => {
-        const value = metrics[key]
-        if (value !== undefined && value !== 'нет данных') {
-          doc.fontSize(12).fillColor('#2d3436').text(`${metricLabels[key]}: ${value}`)
-          doc.moveDown(0.3)
-        }
-      })
-    }
-
-    const allIssues = []
-    if (report.executive_summary?.top_5_critical_issues) {
-      report.executive_summary.top_5_critical_issues.forEach(issue => {
-        allIssues.push(issue)
-      })
-    }
-
-    if (allIssues.length > 0) {
-      doc.addPage()
-      doc.fontSize(18).fillColor('#6c5ce7').text(isRu ? 'Ключевые проблемы' : 'Key Issues', { underline: true }).moveDown(0.5)
-
-      allIssues.slice(0, 5).forEach((issue, idx) => {
-        const priorityColor = issue.priority === 'Critical' ? '#ff6b6b' : 
-                           issue.priority === 'High' ? '#feca57' : '#6bcb77'
-        
-        doc.fontSize(14).fillColor(priorityColor).text(`${issue.priority || 'Medium'}`)
-        doc.fontSize(12).fillColor('#2d3436').text(issue.issue || 'Проблема')
-        doc.fontSize(10).fillColor('#636e72').text((issue.explanation || '').substring(0, 500) + '...')
-        doc.moveDown(0.5)
-      })
-    }
-
-    doc.end()
-
+    res.setHeader('Content-Disposition', `attachment; filename="audit-report-${audit._id}.pdf"`)
+    buildAuditPdf(audit, lang, res)
   } catch (error) {
-    console.error('❌ Ошибка генерации PDF:', error)
-    res.status(500).json({ error: 'Ошибка генерации PDF' })
+    logger.error('Ошибка генерации PDF:', error.message)
+    if (!res.headersSent) res.status(500).json({ error: 'Ошибка генерации PDF' })
+    else res.end()
   }
 })
 
 module.exports = router
-
-
-// const express = require('express')
-// const auth = require('../middleware/auth')
-// const Audit = require('../models/Audit')
-// const User = require('../models/User')
-// const { auditWebsite } = require('../services/aiService')
-// const { captureAndExtract } = require('../services/crawlerService')
-// const { getPageSpeedMetrics } = require('../services/metricsService')
-
-// const router = express.Router()
-
-// router.post('/run', auth, async (req, res) => {
-//   try {
-//     // 👇 ДОБАВЛЯЕМ language
-//     const { url, language = 'ru' } = req.body
-    
-//     console.log('========================================')
-//     console.log('📥 ПОЛУЧЕН ЗАПРОС НА АУДИТ')
-//     console.log('🔗 URL:', url)
-//     console.log('🌐 Язык:', language)
-//     console.log('========================================')
-    
-//     if (!url) {
-//       return res.status(400).json({ error: 'URL не указан' })
-//     }
-
-//     const user = await User.findById(req.userId)
-    
-//     if (user.credits < 1) {
-//       return res.status(403).json({ error: 'Недостаточно кредитов' })
-//     }
-
-//     console.log('🚀 Начинаю аудит сайта:', url)
-
-//     // 1. Парсим сайт
-//     console.log('🔍 Парсинг сайта...')
-//     const { textData } = await captureAndExtract(url)
-
-//     // 2. Получаем метрики
-//     console.log('📊 Получение метрик PageSpeed...')
-//     const metrics = await getPageSpeedMetrics(url)
-//     console.log('📊 Метрики:', metrics)
-
-//     // 3. Отправляем в AI с передачей языка
-//     console.log(`🤖 Отправка в AI (язык: ${language})...`)
-//     const result = await auditWebsite(url, textData, metrics, language) // 👈 ПЕРЕДАЕМ ЯЗЫК
-//     console.log('✅ Результат от AI получен')
-
-//     // ===== СОХРАНЯЕМ =====
-//     const audit = new Audit({
-//       userId: req.userId,
-//       url,
-//       score: result.score || 0,
-//       recommendations: result.recommendations || [],
-//       metrics: {
-//         performance: metrics?.performance || 0,
-//         accessibility: metrics?.accessibility || 0,
-//         bestPractices: metrics?.bestPractices || 0,
-//         seo: metrics?.seo || 0,
-//         lcp: metrics?.lcp || 'нет данных',
-//         cls: metrics?.cls || 'нет данных',
-//         ttfb: metrics?.ttfb || 'нет данных',
-//         inp: metrics?.inp || 'нет данных',
-//         fcp: metrics?.fcp || 'нет данных'
-//       },
-//       fullReport: result,
-//       language: language, // 👈 СОХРАНЯЕМ ЯЗЫК
-//       originalLanguage: language
-//     })
-//     await audit.save()
-
-//     user.credits -= 1
-//     await user.save()
-
-//     console.log('✅ Аудит завершен, ID:', audit._id)
-//     console.log('🌐 Язык сохранен:', audit.language)
-//     console.log('========================================')
-    
-//     res.json(audit)
-    
-//   } catch (error) {
-//     console.error('❌ Ошибка аудита:', error.message)
-//     console.error('📋 Стек:', error.stack)
-//     res.status(500).json({ 
-//       error: 'Ошибка анализа: ' + error.message
-//     })
-//   }
-// })
-
-// router.get('/', auth, async (req, res) => {
-//   try {
-//     const audits = await Audit.find({ userId: req.userId }).sort({ createdAt: -1 })
-//     res.json(audits)
-//   } catch (error) {
-//     res.status(500).json({ error: error.message })
-//   }
-// })
-
-// router.get('/:id', auth, async (req, res) => {
-//   try {
-//     const lang = req.query.lang || 'ru'
-    
-//     const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId })
-//     if (!audit) return res.status(404).json({ error: 'Not found' })
-    
-//     // Если запрошенный язык отличается от сохраненного и есть перевод - отдаем перевод
-//     if (lang !== audit.language && audit.translations && audit.translations[lang]) {
-//       audit.fullReport = audit.translations[lang]
-//     }
-    
-//     res.json(audit)
-//   } catch (error) {
-//     res.status(500).json({ error: error.message })
-//   }
-// })
-
-// router.delete('/:id', auth, async (req, res) => {
-//   try {
-//     const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId })
-//     if (!audit) return res.status(404).json({ error: 'Not found' })
-//     await audit.deleteOne()
-//     res.json({ success: true })
-//   } catch (error) {
-//     res.status(500).json({ error: error.message })
-//   }
-// })
-
-// router.post('/add-credits', auth, async (req, res) => {
-//   try {
-//     const { amount } = req.body
-//     const user = await User.findById(req.userId)
-//     user.credits += amount || 10
-//     await user.save()
-//     res.json({ credits: user.credits })
-//   } catch (error) {
-//     res.status(500).json({ error: error.message })
-//   }
-// })
-
-// module.exports = router
