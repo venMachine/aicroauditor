@@ -6,27 +6,44 @@
         <p>{{ t('result.loading') }}</p>
       </div>
 
+      <!-- Анализ ещё идёт -->
+      <div v-else-if="audit && audit.status === 'processing'" class="card progress-card">
+        <div class="spinner"></div>
+        <h2>{{ t('result.progress.title') }}</h2>
+        <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
+        <ul class="progress-steps">
+          <li v-for="(step, idx) in progressSteps" :key="idx" :class="{ done: idx < progressIndex, active: idx === progressIndex }">
+            {{ step }}
+          </li>
+        </ul>
+        <p class="progress-time">{{ t('result.progress.elapsed') }}: {{ elapsedLabel }}</p>
+        <p class="hint">{{ t('result.progress.hint') }}</p>
+      </div>
+
+      <!-- Анализ завершился ошибкой -->
+      <div v-else-if="audit && audit.status === 'failed'" class="card progress-card failed">
+        <h2>{{ t('result.failed.title') }}</h2>
+        <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
+        <p>{{ failedReason }}</p>
+        <p class="refund-note">{{ t('result.failed.refunded') }}</p>
+        <router-link to="/dashboard" class="btn btn-primary">{{ t('result.failed.retry') }}</router-link>
+      </div>
+
       <div v-else-if="audit" class="result-content">
         <!-- Хедер -->
         <div class="card result-header">
           <h2>{{ t('result.header.title') }}</h2>
-          
-          <a :href="audit.url" target="_blank" class="audit-url">{{ audit.url }}</a>
-          
+
+          <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
+
           <div class="score-container">
-            <span class="score-big">{{ audit.score || audit.fullReport?.score || '—' }}</span>
+            <span class="score-big">{{ audit.score ?? audit.fullReport?.score ?? '—' }}</span>
             <span class="score-total">/ 100</span>
           </div>
 
-          <div class="language-indicator">
-            <span class="label">{{ t('result.report_language') }}:</span>
-            <span class="lang-badge">
-              {{ currentReportLang === 'ru' ? '🇷🇺 Русский' : '🇬🇧 English' }}
-            </span>
-            <span v-if="audit.language && audit.language !== currentReportLang" class="translated-note">
-              ({{ t('result.translated_from') }} {{ audit.language === 'ru' ? '🇷🇺' : '🇬🇧' }})
-            </span>
-          </div>
+          <p v-if="audit.language && audit.language !== locale" class="hint">
+            {{ t(`result.report_in_${audit.language}`) }}
+          </p>
         </div>
 
    
@@ -261,58 +278,55 @@
           </div>
 
           <div v-if="reportData.security_audit" class="card section-card">
-            <h3>🔒 {{ t('result.sections.security') || 'Аудит безопасности' }}</h3>
-            
-            <div class="security-summary">
+            <h3>{{ t('result.sections.security') }}</h3>
+
+            <div class="security-summary" v-if="security.summary">
               <div class="security-score">
-                <span class="score-label">Оценка безопасности:</span>
-                <span class="score-value" :class="getScoreClass(reportData.security_audit.summary.overallScore)">
-                  {{ reportData.security_audit.summary.overallScore }}/100
+                <span class="score-label">{{ t('result.security.score') }}:</span>
+                <span class="score-value" :class="getScoreClass(security.summary.overallScore)">
+                  {{ security.summary.overallScore }}/100
                 </span>
-                <span class="status-badge" :class="getStatusClass(reportData.security_audit.summary.status)">
-                  {{ reportData.security_audit.summary.status }}
+                <span class="status-badge" :class="securityStatusClass">
+                  {{ security.summary.status }}
                 </span>
               </div>
 
-              <div v-if="reportData.security_audit.summary.criticalIssues?.length" class="security-issues critical">
-                <h4>❗ Критические проблемы</h4>
+              <div v-if="security.summary.criticalIssues?.length" class="security-issues critical">
+                <h4>{{ t('result.security.critical') }}</h4>
                 <ul>
-                  <li v-for="issue in reportData.security_audit.summary.criticalIssues" :key="issue">
-                    {{ issue }}
-                  </li>
+                  <li v-for="issue in security.summary.criticalIssues" :key="issue">{{ issue }}</li>
                 </ul>
               </div>
 
-              <div v-if="reportData.security_audit.summary.recommendations?.length" class="security-recommendations">
-                <h4>💡 Рекомендации</h4>
+              <div v-if="security.summary.recommendations?.length" class="security-recommendations">
+                <h4>{{ t('result.security.recommendations') }}</h4>
                 <ul>
-                  <li v-for="rec in reportData.security_audit.summary.recommendations" :key="rec">
-                    {{ rec }}
-                  </li>
+                  <li v-for="rec in security.summary.recommendations" :key="rec">{{ rec }}</li>
                 </ul>
               </div>
 
               <div class="security-details-grid">
                 <div class="security-item">
                   <h4>SSL/HTTPS</h4>
-                  <p>{{ reportData.security_audit.ssl?.isValid ? '✅ Валидный' : '❌ Невалидный' }}</p>
-                  <p v-if="reportData.security_audit.ssl?.expiresIn">
-                    Истекает через: {{ reportData.security_audit.ssl.expiresIn }} дней
+                  <p>{{ security.ssl?.isValid ? t('result.security.ssl_valid') : t('result.security.ssl_invalid') }}</p>
+                  <p v-if="security.ssl?.expiresIn != null">
+                    {{ t('result.security.expires_in', { days: security.ssl.expiresIn }) }}
                   </p>
                 </div>
 
-                <div class="security-item">
-                  <h4>Уязвимости</h4>
-                  <p>XSS: {{ reportData.security_audit.vulnerabilities?.xss?.status || '—' }}</p>
-                  <p>SQL: {{ reportData.security_audit.vulnerabilities?.sql?.status || '—' }}</p>
-                  <p>Заголовки: {{ reportData.security_audit.vulnerabilities?.headers?.status || '—' }}</p>
+                <div class="security-item" v-if="security.vulnerabilities">
+                  <h4>{{ t('result.security.headers_title') }}</h4>
+                  <p>{{ security.vulnerabilities.headers?.status || '—' }}</p>
+                  <p>Cookies: {{ security.vulnerabilities.cookies?.status || '—' }}</p>
+                  <p class="muted">{{ security.vulnerabilities.xss?.status }}</p>
+                  <p class="muted">SQL: {{ security.vulnerabilities.sql?.status || '—' }}</p>
                 </div>
 
                 <div class="security-item">
-                  <h4>Политика конфиденциальности</h4>
-                  <p>{{ reportData.security_audit.privacyPolicy?.hasPolicy ? '✅ Найдена' : '❌ Не найдена' }}</p>
-                  <p v-if="reportData.security_audit.privacyPolicy?.url">
-                    <a :href="reportData.security_audit.privacyPolicy.url" target="_blank">Ссылка</a>
+                  <h4>{{ t('result.security.policy_title') }}</h4>
+                  <p>{{ security.privacyPolicy?.hasPolicy ? t('result.security.policy_found') : t('result.security.policy_missing') }}</p>
+                  <p v-if="security.privacyPolicy?.url">
+                    <a :href="security.privacyPolicy.url" target="_blank" rel="noopener noreferrer">{{ t('result.security.link') }}</a>
                   </p>
                 </div>
               </div>
@@ -341,10 +355,11 @@
           <router-link to="/pricing" class="btn btn-outline">
             {{ t('result.actions.refill_credits') }}
           </router-link>
-          <button @click="downloadPDF" class="btn btn-secondary" v-if="reportData">
-            📄 {{ t('result.actions.download_pdf') }}
+          <button @click="downloadPDF" class="btn btn-secondary" v-if="reportData" :disabled="pdfLoading">
+            {{ pdfLoading ? '…' : t('result.actions.download_pdf') }}
           </button>
         </div>
+        <p v-if="pdfError" class="form-message error">{{ pdfError }}</p>
       </div>
 
       <div v-else class="not-found">
@@ -358,17 +373,60 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
+import { useStore } from '../store'
+import { downloadAuditPdf } from '../api'
+
+const store = useStore()
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const audit = ref(null)
 const loading = ref(true)
+const pdfLoading = ref(false)
+const pdfError = ref('')
+const now = ref(Date.now())
 
-const currentReportLang = computed(() => locale.value || 'ru')
+let pollTimer = null
+let clockTimer = null
+let unmounted = false
+
+const security = computed(() => reportData.value?.security_audit || {})
+const securityStatusClass = computed(() => {
+  const lvl = security.value.summary?.level
+  if (lvl) return { good: 'status-good', warning: 'status-warning', critical: 'status-critical' }[lvl] || 'status-neutral'
+  return getStatusClass(security.value.summary?.status)
+})
+
+// ===== Прогресс фонового анализа =====
+const progressSteps = computed(() => [
+  t('result.progress.steps.crawl'),
+  t('result.progress.steps.metrics'),
+  t('result.progress.steps.ai'),
+  t('result.progress.steps.report')
+])
+const elapsedSec = computed(() => audit.value ? Math.max(0, Math.round((now.value - new Date(audit.value.createdAt)) / 1000)) : 0)
+// Примерная стадия по прошедшему времени (сервер не отдаёт этапы)
+const progressIndex = computed(() => {
+  const s = elapsedSec.value
+  if (s < 20) return 0
+  if (s < 60) return 1
+  if (s < 240) return 2
+  return 3
+})
+const elapsedLabel = computed(() => {
+  const s = elapsedSec.value
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
+const failedReason = computed(() => {
+  const code = audit.value?.errorCode
+  const key = `result.failed.reasons.${code}`
+  const msg = t(key)
+  return msg !== key ? msg : t('result.failed.reasons.internal')
+})
 
 const reportData = computed(() => {
   if (!audit.value) return null
@@ -468,57 +526,65 @@ const metricsList = [
   { key: 'inp' }
 ]
 
-const fetchAudit = async (lang = locale.value) => {
+const stopPolling = () => {
+  clearTimeout(pollTimer)
+  clearInterval(clockTimer)
+  clockTimer = null
+}
+
+// Пока аудит в работе — опрашиваем сервер каждые 4 секунды
+const schedulePoll = () => {
+  clearTimeout(pollTimer)
+  if (unmounted || audit.value?.status !== 'processing') {
+    stopPolling()
+    return
+  }
+  if (!clockTimer) clockTimer = setInterval(() => { now.value = Date.now() }, 1000)
+  pollTimer = setTimeout(() => fetchAudit({ silent: true }), 4000)
+}
+
+const fetchAudit = async ({ silent = false } = {}) => {
+  const id = route.params.id
+  if (!silent) loading.value = true
   try {
-    loading.value = true
-    const res = await axios.get(`/api/audit/${route.params.id}`, {
-      params: { lang: lang }
-    })
+    const res = await axios.get(`/api/audit/${id}`)
+    if (id !== route.params.id) return
+    const wasProcessing = audit.value?.status === 'processing'
     audit.value = res.data
-    console.log('📊 Данные аудита:', audit.value)
-    console.log('🌐 Текущий язык отчета:', lang)
+    if (wasProcessing && res.data.status !== 'processing') store.fetchProfile().catch(() => {})
   } catch (err) {
-    console.error('❌ Ошибка загрузки:', err)
-    audit.value = null
+    // При сетевой ошибке во время опроса не теряем уже загруженные данные
+    if (!silent || err.response?.status === 404) audit.value = null
   } finally {
     loading.value = false
+    schedulePoll()
   }
 }
 
 const downloadPDF = async () => {
+  pdfLoading.value = true
+  pdfError.value = ''
   try {
-    const response = await axios.post(`/api/audit/${audit.value._id}/pdf`, {
-      lang: currentReportLang.value
-    }, {
-      responseType: 'blob'
-    })
-    
-    const url = window.URL.createObjectURL(new Blob([response.data]))
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `audit-report-${audit.value._id}.pdf`)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-  } catch (error) {
-    console.error('❌ Ошибка скачивания PDF:', error)
-    alert(t('result.pdf_error'))
+    await downloadAuditPdf(audit.value._id, locale.value)
+  } catch {
+    pdfError.value = t('result.pdf_error')
+  } finally {
+    pdfLoading.value = false
   }
 }
 
-onMounted(() => {
-  const lang = locale.value || 'ru'
-  fetchAudit(lang)
+onMounted(() => fetchAudit())
+
+onUnmounted(() => {
+  unmounted = true
+  stopPolling()
 })
 
-watch(locale, (newLang) => {
-  if (audit.value) {
-    fetchAudit(newLang)
-  }
-})
-
-watch(() => route.params.id, () => {
-  fetchAudit(locale.value)
+watch(() => route.params.id, (id) => {
+  if (!id) return
+  stopPolling()
+  audit.value = null
+  fetchAudit()
 })
 </script>
 
@@ -1115,4 +1181,39 @@ watch(() => route.params.id, () => {
     gap: 4px;
   }
 }
+
+.progress-card {
+  max-width: 640px;
+  margin: 40px auto;
+  text-align: center;
+
+  h2 { margin: 16px 0 8px; }
+  .audit-url { display: inline-block; margin-bottom: 20px; word-break: break-all; }
+  .spinner { margin: 0 auto; }
+
+  .progress-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0 auto 16px;
+    text-align: left;
+    display: inline-block;
+
+    li {
+      padding: 6px 0 6px 28px;
+      position: relative;
+      color: #b2bec3;
+
+      &::before { content: '○'; position: absolute; left: 4px; }
+      &.done { color: #00b894; &::before { content: '✓'; } }
+      &.active { color: #2d3436; font-weight: 600; &::before { content: '●'; color: #6c5ce7; } }
+    }
+  }
+
+  .progress-time { color: #636e72; font-variant-numeric: tabular-nums; }
+  .refund-note { color: #00b894; font-weight: 600; margin: 12px 0 20px; }
+
+  &.failed h2 { color: #d63031; }
+}
+
+.muted { color: #636e72; font-size: 0.9em; }
 </style>

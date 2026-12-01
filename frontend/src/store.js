@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
+import { readToken, saveToken } from './api'
 
 export const useStore = defineStore('main', {
   state: () => ({
-    token: localStorage.getItem('token') || null,
+    token: readToken(),
     user: null,
     audits: []
   }),
@@ -11,40 +12,29 @@ export const useStore = defineStore('main', {
   actions: {
     setToken(token) {
       this.token = token
-      localStorage.setItem('token', token)
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+      saveToken(token)
     },
 
     clearToken() {
       this.token = null
       this.user = null
-      localStorage.removeItem('token')
-      delete axios.defaults.headers.common['Authorization']
+      this.audits = []
+      saveToken(null)
     },
 
+    // 401 обрабатывает перехватчик в api.js; сетевые ошибки не разлогинивают
     async fetchProfile() {
-      if (!this.token) return
-      try {
-        const res = await axios.get('/api/auth/profile')
-        this.user = res.data
-        return res.data
-      } catch (error) {
-        console.error('fetchProfile error:', error)
-        this.clearToken()
-        throw error
-      }
+      if (!this.token) return null
+      const res = await axios.get('/api/auth/profile')
+      this.user = res.data
+      return res.data
     },
 
     async fetchAudits() {
-      if (!this.token) return
-      try {
-        const res = await axios.get('/api/audit')
-        this.audits = res.data
-        return res.data
-      } catch (error) {
-        console.error('fetchAudits error:', error)
-        throw error
-      }
+      if (!this.token) return []
+      const res = await axios.get('/api/audit')
+      this.audits = res.data
+      return res.data
     }
   }
 })

@@ -18,20 +18,26 @@
 
         <div class="divider"><span>{{ $t('auth.register.or') || 'или' }}</span></div>
 
+        <p v-if="errorMsg" class="form-message error" role="alert">{{ errorMsg }}</p>
+
         <form @submit.prevent="register">
-          <input 
-            type="email" 
-            v-model="email" 
-            :placeholder="$t('auth.register.email')" 
-            required 
+          <input
+            type="email"
+            v-model="email"
+            :placeholder="$t('auth.register.email')"
+            required
+            autocomplete="email"
           />
-          <input 
-            type="password" 
-            v-model="password" 
-            :placeholder="$t('auth.register.password')" 
-            required 
-            minlength="6" 
+          <input
+            type="password"
+            v-model="password"
+            :placeholder="$t('auth.register.password')"
+            required
+            minlength="8"
+            maxlength="128"
+            autocomplete="new-password"
           />
+          <p class="hint">{{ $t('auth.register.password_hint') }}</p>
           <button type="submit" class="btn btn-primary" :disabled="loading">
             {{ loading ? $t('auth.register.loading') : $t('auth.register.btn') }}
           </button>
@@ -48,17 +54,22 @@
 <script setup>
 import { ref } from 'vue'
 import axios from 'axios'
+import { useI18n } from 'vue-i18n'
 import { useStore } from '../store'
 import { useRouter } from 'vue-router'
+import { apiErrorMessage } from '../api'
 
+const { t } = useI18n()
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
+const errorMsg = ref('')
 const store = useStore()
 const router = useRouter()
 
 const register = async () => {
   loading.value = true
+  errorMsg.value = ''
   try {
     const res = await axios.post('/api/auth/register', { 
       email: email.value, 
@@ -68,7 +79,7 @@ const register = async () => {
     store.user = res.data.user
     router.push('/dashboard')
   } catch (err) {
-    alert('Ошибка: ' + (err.response?.data?.error || 'Неизвестная ошибка'))
+    errorMsg.value = apiErrorMessage(err, t)
   } finally {
     loading.value = false
   }

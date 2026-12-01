@@ -1,6 +1,6 @@
 <template>
   <div class="auth-callback">
-    <div class="loading">Выполняется вход...</div>
+    <div class="loading">{{ $t('auth.callback') }}</div>
   </div>
 </template>
 
@@ -13,14 +13,20 @@ const route = useRoute()
 const router = useRouter()
 const store = useStore()
 
-onMounted(() => {
-  const token = route.query.token
-  if (token) {
-    store.setToken(token)
-    store.fetchProfile()
-    router.push('/dashboard')
-  } else {
-    router.push('/login?error=google_auth_failed')
+onMounted(async () => {
+  // Токен приходит во фрагменте (#token=...), старый вариант — в query
+  const hashParams = new URLSearchParams(window.location.hash.slice(1))
+  const token = hashParams.get('token') || route.query.token
+  // Убираем токен из адресной строки и истории
+  window.history.replaceState(null, '', window.location.pathname)
+
+  if (!token) return router.replace('/login?error=google_auth_failed')
+  store.setToken(token)
+  try {
+    await store.fetchProfile()
+    router.replace('/dashboard')
+  } catch {
+    router.replace('/login?error=google_auth_failed')
   }
 })
 </script>

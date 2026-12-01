@@ -9,32 +9,18 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useStore } from './store'
-import { useRouter } from 'vue-router'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
 
 const store = useStore()
-const router = useRouter()
 
+// Заголовок авторизации уже выставлен в api.js; 401 обрабатывает перехватчик
 onMounted(async () => {
-  const token = localStorage.getItem('token')
-  
-  if (token) {
-    store.setToken(token)
-    
-    try {
-      await store.fetchProfile()
-      await store.fetchAudits()
-      console.log('Сессия восстановлена, пользователь:', store.user?.email)
-    } catch (error) {
-      console.error('Ошибка восстановления сессии:', error)
-      store.clearToken()
-      router.push('/login')
-    }
-  } else {
-    if (router.currentRoute.value.meta?.auth) {
-      router.push('/login')
-    }
+  if (!store.token) return
+  try {
+    await Promise.all([store.fetchProfile(), store.fetchAudits()])
+  } catch (error) {
+    console.error('Не удалось загрузить профиль:', error.message)
   }
 })
 </script>

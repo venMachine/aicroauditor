@@ -18,6 +18,9 @@
 
         <div class="divider"><span>{{ $t('auth.login.or') || 'или' }}</span></div>
 
+        <p v-if="infoMsg" class="form-message info">{{ infoMsg }}</p>
+        <p v-if="errorMsg" class="form-message error" role="alert">{{ errorMsg }}</p>
+
         <form @submit.prevent="login">
           <input 
             type="email" 
@@ -51,17 +54,32 @@
 <script setup>
 import { ref } from 'vue'
 import axios from 'axios'
+import { useI18n } from 'vue-i18n'
 import { useStore } from '../store'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { apiErrorMessage } from '../api'
 
+const { t } = useI18n()
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const store = useStore()
+const route = useRoute()
 const router = useRouter()
+
+const initialError = route.query.error === 'google_auth_failed' ? 'errors.google_auth_failed' : null
+const errorMsg = ref(initialError ? t(initialError) : '')
+const infoMsg = ref(route.query.expired ? t('errors.invalid_token') : '')
+
+const redirectTarget = () => {
+  const r = route.query.redirect
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/dashboard'
+}
 
 const login = async () => {
   loading.value = true
+  errorMsg.value = ''
+  infoMsg.value = ''
   try {
     const res = await axios.post('/api/auth/login', {
       email: email.value,
@@ -69,9 +87,9 @@ const login = async () => {
     })
     store.setToken(res.data.token)
     store.user = res.data.user
-    router.push('/dashboard')
+    router.push(redirectTarget())
   } catch (err) {
-    alert('Ошибка входа: ' + (err.response?.data?.error || 'Неизвестная ошибка'))
+    errorMsg.value = apiErrorMessage(err, t)
   } finally {
     loading.value = false
   }

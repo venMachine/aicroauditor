@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /dashboard
+Disallow: /audit/
+Disallow: /auth/
+Disallow: /api/
+
+Sitemap: https://aicroauditor.com/sitemap.xml

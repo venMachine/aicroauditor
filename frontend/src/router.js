@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { readToken } from './api'
 
 const routes = [
   { path: '/', component: () => import('./views/Home.vue') },
@@ -11,18 +12,18 @@ const routes = [
   { path: '/offer', component: () => import('./views/Offer.vue') },
   { path: '/contacts', component: () => import('./views/Contacts.vue') },
   { path: '/privacy', component: () => import('./views/Privacy.vue') },
-  { path: '/requisites', component: () => import('./views/Requisites.vue') }
+  { path: '/requisites', component: () => import('./views/Requisites.vue') },
+  { path: '/:pathMatch(.*)*', component: () => import('./views/NotFound.vue') }
 ]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  scrollBehavior: (to, from, saved) => saved || { top: 0 }
 })
 
-router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token')
-  if (to.meta.auth && !token) next('/login')
-  else next()
+router.beforeEach((to) => {
+  if (to.meta.auth && !readToken()) return { path: '/login', query: { redirect: to.fullPath } }
 })
 
 export default router

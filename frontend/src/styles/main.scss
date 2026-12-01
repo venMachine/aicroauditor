@@ -110,3 +110,21 @@ html, body {
 .delay-2 { animation-delay: 0.2s; }
 .delay-3 { animation-delay: 0.3s; }
 .delay-4 { animation-delay: 0.4s; }
+
+// ===== Сообщения форм =====
+.form-message {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin: 12px 0;
+  font-size: 0.95rem;
+
+  &.error { background: #ffecec; color: #c0392b; }
+  &.info { background: #eef0ff; color: #4834d4; }
+  &.success { background: #e6fff7; color: #00876a; }
+}
+
+.hint {
+  color: #636e72;
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
