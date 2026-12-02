@@ -4,6 +4,7 @@
 //   AUDIT_MODEL_FALLBACK  — повтор, если основная модель вернула ошибку или невалидный JSON (по умолчанию — без повтора)
 // Для каждой роли: AUDIT_REASONING_<ROLE> (none|minimal|low|medium|high, пусто — не передавать)
 //                  AUDIT_MAX_TOKENS_<ROLE> (по умолчанию AI_MAX_TOKENS или 40000)
+//                  AUDIT_TIMEOUT_MS_<ROLE> (таймаут запроса; по умолчанию AI_TIMEOUT_MS или 300000)
 const { intEnv } = require('./env')
 
 const ROLES = ['MAIN', 'FREE', 'FALLBACK']
@@ -22,7 +23,8 @@ function roleConfig(role) {
     role: role.toLowerCase(),
     model: model.trim(),
     reasoningEffort: EFFORTS.includes(effort) ? effort : null,
-    maxTokens: intEnv(`AUDIT_MAX_TOKENS_${role}`, intEnv('AI_MAX_TOKENS', 40000))
+    maxTokens: intEnv(`AUDIT_MAX_TOKENS_${role}`, intEnv('AI_MAX_TOKENS', 40000)),
+    timeoutMs: intEnv(`AUDIT_TIMEOUT_MS_${role}`, intEnv('AI_TIMEOUT_MS', 300000))
   }
 }
 
