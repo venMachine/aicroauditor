@@ -278,6 +278,11 @@
       "price": "$33",
       "period": "",
       "description": "Five audits with the same report. Good for several websites or for re-checking after fixes. Works out to 598 ₽ per audit. Credits do not expire."
+    },
+    "pack15": {
+      "title": "15 audits pack",
+      "price": "6 990 ₽",
+      "description": "Fifteen audits with the same report. For agencies and anyone running many websites. Works out to 466 ₽ per audit. Credits do not expire."
     }
   },
   "offer": {

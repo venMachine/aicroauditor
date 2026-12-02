@@ -45,7 +45,30 @@
           </button>
           <button 
             v-else 
-            @click="pay('monthly')" 
+            @click="pay('monthly')"
+            class="btn btn-primary"
+          >
+            {{ t('pricing.pay') }}
+          </button>
+        </div>
+
+        <div class="plan-card card">
+          <div class="plan-icon">💼</div>
+          <h3>{{ t('pricing.pack15.title') }}</h3>
+          <div class="price">
+            <span class="amount">{{ t('pricing.pack15.price') }}</span>
+          </div>
+          <p class="plan-description">{{ t('pricing.pack15.description') }}</p>
+          <button
+            v-if="isHero && !isAuthenticated"
+            @click="goToRegister"
+            class="btn btn-primary"
+          >
+            {{ t('hero.btn') }}
+          </button>
+          <button
+            v-else
+            @click="pay('pack15')"
             class="btn btn-primary"
           >
             {{ t('pricing.pay') }}
@@ -167,10 +190,14 @@ const goToRegister = () => {
 
 .plans-grid { 
   display: grid; 
-  grid-template-columns: repeat(2, 1fr); 
-  gap: 32px; 
-  max-width: 800px; 
-  margin: 0 auto; 
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .plan-card { 
