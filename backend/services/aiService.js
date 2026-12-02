@@ -4,7 +4,7 @@ const { intEnv } = require('../config/env')
 const logger = require('../utils/logger')
 
 // Модели задаются в config/ai.js через env; здесь только таймаут запроса
-const AI_TIMEOUT_MS = intEnv('AI_TIMEOUT_MS', 240000)
+const AI_TIMEOUT_MS = intEnv('AI_TIMEOUT_MS', 360000)
 
 let client = null
 function getClient() {

@@ -10,8 +10,8 @@ const { modelChain } = require('../config/ai')
 const { intEnv } = require('../config/env')
 const logger = require('../utils/logger')
 
-// Две модели по очереди (основная + запасная) с таймаутом до 4 мин каждая
-const JOB_TIMEOUT_MS = intEnv('AUDIT_JOB_TIMEOUT_MS', 12 * 60 * 1000)
+// Сайт ~1–2 мин + основная модель (замер: до ~4 мин) + запасная (до ~4 мин), с запасом
+const JOB_TIMEOUT_MS = intEnv('AUDIT_JOB_TIMEOUT_MS', 15 * 60 * 1000)
 
 async function failAudit(auditId, errorCode, extra = {}) {
   const audit = await Audit.findOneAndUpdate(
