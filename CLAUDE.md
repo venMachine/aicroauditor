@@ -76,19 +76,31 @@ deploy/
 
 Коды ошибок (`site_unreachable`, `ai_failed`, `ai_invalid`, `timeout`, `internal`) переводятся на фронтенде через `result.failed.reasons.*`. Коды ошибок API переводятся через `errors.*`.
 
+## Модели ИИ
+
+- В коде нет id моделей, они задаются только в env (`backend/config/ai.js`):
+  - `AUDIT_MODEL_MAIN` — платные аудиты (сейчас `claude-sonnet-5.5`), обязательная;
+  - `AUDIT_MODEL_FREE` — бесплатный первый аудит (`gpt-6.1-terra`);
+  - `AUDIT_MODEL_FALLBACK` — повтор, если основная вернула ошибку или невалидный JSON (`deepseek-v4-pro`).
+- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) и `AUDIT_MAX_TOKENS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`. У terra и deepseek работает `none`.
+- Точные id берутся из `GET https://api.aitunnel.ru/v1/models`. Старый `claude-opus-5-fast` из AITunnel пропал, из-за этого падали аудиты.
+- Бесплатный кредит учитывается в `User.freeCreditsLeft` (это часть `credits`) и тратится первым. У аудита поле `tier` (`free`/`paid`), при ошибке кредит возвращается в тот же «карман».
+- Каждый вызов ИИ пишется в лог и в `Audit.aiAttempts`: модель, токены вход/выход/размышления, `cost_rub` из ответа AITunnel, время. Клиенту эти поля не отдаются.
+
 ## Оплата
 
-- Тарифы описаны в `backend/config/plans.js`: `single` — 999 ₽ за 1 кредит, `monthly` — 2 990 ₽ за 5 кредитов. Ключ `monthly` исторический: это пакет, а не подписка.
+- Тарифы описаны в `backend/config/plans.js`: `single` — 999 ₽ за 1 кредит, `monthly` — 2 990 ₽ за 5 кредитов, `pack15` — 6 990 ₽ за 15 кредитов. Ключ `monthly` исторический: это пакет, а не подписка.
 - `POST /api/payment/create` создаёт платёж в ЮKassa и запись Payment (`pending`).
 - Уведомления принимаются на `/api/payment/webhook/yookassa` и `/webhook/yookassa`. Из тела берётся только id. Платёж перечитывается через API ЮKassa, сверяются статус, сумма и валюта. Кредиты начисляются один раз (атомарная отметка `creditedAt`).
-- Чек 54-ФЗ отправляется только при `YOOKASSA_SEND_RECEIPT=true`.
+- Чек 54-ФЗ отправляется только при `YOOKASSA_SEND_RECEIPT=true`. В магазине «Чеки от ЮKassa» включены, поэтому на сервере должно стоять `true` (Илья меняет сам).
 
 ## Переменные окружения (backend/.env)
 
-Обязательные: `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, `AITUNNEL_API_KEY`.
+Обязательные: `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, `AITUNNEL_API_KEY`, `AUDIT_MODEL_MAIN`.
+Модели: `AUDIT_MODEL_FREE`, `AUDIT_MODEL_FALLBACK`, `AUDIT_REASONING_MAIN|FREE|FALLBACK`, `AUDIT_MAX_TOKENS_MAIN|FREE|FALLBACK`.
 Для оплаты и функций: `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
-Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_MODEL`, `AI_MAX_TOKENS`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
-Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`.
+Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
+Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`, `AI_MODEL` (читается как запасной вариант для MAIN), `AI_MAX_TOKENS`.
 
 У фронтенда переменных окружения нет. ID GA4 прописан в `frontend/index.html`.
 
@@ -123,6 +135,6 @@ Puppeteer на Linux требует системные библиотеки Chro
 - Аудит смотрит только одну страницу (переданный URL), а не весь сайт.
 - Поле `translations` в старых аудитах не используется. Отчёт формируется на языке, выбранном при запуске.
 - В старых аудитах (до декабря 2026) оценка безопасности считалась по ошибочной формуле (максимум около 27/100) и может содержать выдуманные метрики PageSpeed. Пересчёт не делался.
-- Стоимость одного аудита зависит от `AI_MODEL` и `AI_MAX_TOKENS`. Расход токенов пишется в лог (`ИИ ответил за ...`). По умолчанию стоит дорогая модель с большим лимитом вывода.
+- Стоимость аудита зависит от моделей и лимитов в env. Фактическая цена каждого вызова (`cost_rub`) пишется в лог и в `Audit.aiAttempts`.
 - Юридические тексты (оферта, политика, реквизиты) не проверялись юристом.
 - В `.kimi-code/AGENTS.md` лежат заметки другого ассистента: проект был приостановлен, а авторизация, кредиты и AI-отчёты переиспользованы в SellerPulse.

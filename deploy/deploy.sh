@@ -18,7 +18,7 @@ if [ ! -f backend/.env ]; then
   echo "Нет backend/.env — создайте его по образцу backend/.env.example" >&2
   exit 1
 fi
-for var in MONGODB_URI JWT_SECRET FRONTEND_URL AITUNNEL_API_KEY YOKASSA_SHOP_ID YOKASSA_SECRET_KEY; do
+for var in MONGODB_URI JWT_SECRET FRONTEND_URL AITUNNEL_API_KEY AUDIT_MODEL_MAIN YOKASSA_SHOP_ID YOKASSA_SECRET_KEY; do
   if ! grep -qE "^${var}=.+" backend/.env; then
     echo "В backend/.env не задана переменная ${var}" >&2
     exit 1
