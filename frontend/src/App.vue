@@ -1,18 +1,21 @@
 <template>
   <div id="app">
-    <Navbar />
+    <!-- Страницы нового дизайна (meta.bare) рисуют свои шапку и подвал -->
+    <Navbar v-if="!route.meta.bare" />
     <router-view />
-    <Footer />
+    <Footer v-if="!route.meta.bare" />
   </div>
 </template>
 
 <script setup>
 import { onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useStore } from './store'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
 
 const store = useStore()
+const route = useRoute()
 
 // Заголовок авторизации уже выставлен в api.js; 401 обрабатывает перехватчик
 onMounted(async () => {

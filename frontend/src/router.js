@@ -3,6 +3,8 @@ import { readToken } from './api'
 
 const routes = [
   { path: '/', component: () => import('./views/Home.vue') },
+  // Макет новой главной — на согласовании
+  { path: '/new', component: () => import('./views/NewHome.vue'), meta: { bare: true } },
   { path: '/login', component: () => import('./views/Login.vue') },
   { path: '/register', component: () => import('./views/Register.vue') },
   { path: '/auth/callback', component: () => import('./views/AuthCallback.vue') },
