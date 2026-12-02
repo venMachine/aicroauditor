@@ -1,5 +1,5 @@
 import './api'
-import { createApp } from 'vue'
+import { createApp, createSSRApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
@@ -8,7 +8,11 @@ import { onUnauthorized } from './api'
 import { useStore } from './store'
 import './styles/main.scss'
 
-const app = createApp(App)
+// Пререндеренная страница (scripts/prerender.mjs): «оживляем» готовый HTML (гидратация),
+// а не строим заново — без повторной раскладки всей страницы. Остальные страницы — обычный монтаж.
+const root = document.getElementById('app')
+const prerendered = root.hasChildNodes() && !window.__PRERENDER__
+const app = prerendered ? createSSRApp(App) : createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 app.use(router)
@@ -22,4 +26,5 @@ onUnauthorized(() => {
   if (router.currentRoute.value.meta?.auth) router.push('/login?expired=1')
 })
 
-app.mount('#app')
+// Для гидратации маршрут должен быть известен до первого рендера
+router.isReady().then(() => app.mount(root))

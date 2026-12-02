@@ -81,3 +81,60 @@
 .lp .edge-urgent { border-left: 3px solid var(--urgent); }
 .lp .edge-important { border-left: 3px solid var(--important); }
 .lp .edge-advice { border-left: 3px solid var(--advice); }
+
+/* ===== Второй проход: эффекты ===== */
+
+/* Тёмные секции (первый экран и финальный призыв): сетка точек и мягкое свечение */
+.lp .dark {
+  --d-bg: #0b1020;
+  --d-ink: #f8fafc;
+  --d-ink-2: #cbd5e1;
+  --d-muted: #94a3b8;
+  position: relative;
+  background-color: var(--d-bg);
+  /* Сетка точек маленькой SVG-плиткой: растеризуется один раз, дешевле повторяющегося градиента */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='1' cy='1' r='1' fill='%2394a3b8' fill-opacity='0.2'/%3E%3C/svg%3E");
+  background-size: 22px 22px;
+  color: var(--d-ink);
+  overflow: hidden;
+  isolation: isolate;
+}
+.lp .dark h1, .lp .dark h2 { color: var(--d-ink); }
+.lp .glow {
+  /* Свечение — растянутая картинка 64×64: программная отрисовка большого градиента на слабых телефонах слишком дорогая */
+  position: absolute; z-index: -1; pointer-events: none;
+  background: url('/landing/glow.png') center / 100% 100% no-repeat;
+}
+
+/* Главная кнопка: градиент индиго → фиолетовый, свечение при наведении */
+.lp .btn-glow {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  color: #fff;
+  border: 0;
+  transition: box-shadow .2s, filter .2s;
+}
+.lp .btn-glow:hover { filter: brightness(1.06); box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.22), 0 10px 32px rgba(124, 58, 237, 0.45); }
+
+/* Появление при прокрутке, карточки по очереди (--i). На телефоне выключено ради скорости (см. motion.js) */
+.lp .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--i, 0) * 90ms); }
+.lp .reveal.is-in { opacity: 1; transform: none; }
+@media (max-width: 767px) { .lp .reveal { opacity: 1; transform: none; transition: none; } }
+
+/* Карточки поднимаются при наведении, рамка становится акцентной */
+.lp .lift { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.lp .lift:hover { transform: translateY(-4px); border-color: #a5b4fc; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08); }
+
+/* Без анимаций по настройке системы: всё статично и сразу видно */
+@media (prefers-reduced-motion: reduce) {
+  .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .lp .reveal { opacity: 1; transform: none; }
+  .lp .lift:hover { transform: none; }
+}
+
+
+
+
+
+/* Секции ниже первого экрана не раскладываются и не рисуются, пока до них не дошла прокрутка */
+.lp .section, .lp .final { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
