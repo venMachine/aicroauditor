@@ -10,8 +10,8 @@ const { modelChain } = require('../config/ai')
 const { intEnv } = require('../config/env')
 const logger = require('../utils/logger')
 
-// Сайт ~1–2 мин + основная модель (замер: до ~4 мин) + запасная (до ~4 мин), с запасом
-const JOB_TIMEOUT_MS = intEnv('AUDIT_JOB_TIMEOUT_MS', 15 * 60 * 1000)
+// Сайт и PageSpeed параллельно (до ~2 мин) + Sonnet (таймаут 300 с) + запасная Terra (180 с) ≈ 10 мин, плюс запас
+const JOB_TIMEOUT_MS = intEnv('AUDIT_JOB_TIMEOUT_MS', 11 * 60 * 1000)
 
 async function failAudit(auditId, errorCode, extra = {}) {
   const audit = await Audit.findOneAndUpdate(

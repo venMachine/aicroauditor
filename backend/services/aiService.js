@@ -3,8 +3,8 @@ const { extractJson, validateReport } = require('../utils/aiJson')
 const { intEnv } = require('../config/env')
 const logger = require('../utils/logger')
 
-// Модели задаются в config/ai.js через env; здесь только таймаут запроса
-const AI_TIMEOUT_MS = intEnv('AI_TIMEOUT_MS', 360000)
+// Модели, лимиты и таймауты задаются в config/ai.js через env (по ролям)
+const DEFAULT_TIMEOUT_MS = intEnv('AI_TIMEOUT_MS', 300000)
 
 let client = null
 function getClient() {
@@ -324,7 +324,7 @@ async function generateReport(cfg, messages, client = getClient()) {
 
   let response
   try {
-    response = await client.chat.completions.create(body, { timeout: AI_TIMEOUT_MS })
+    response = await client.chat.completions.create(body, { timeout: cfg.timeoutMs || DEFAULT_TIMEOUT_MS })
   } catch (error) {
     const err = new Error(`AI request failed (${cfg.model}): ${error.status || ''} ${error.message}`)
     err.code = 'ai_failed'

@@ -80,9 +80,9 @@ deploy/
 
 - В коде нет id моделей, они задаются только в env (`backend/config/ai.js`):
   - `AUDIT_MODEL_MAIN` — платные аудиты (сейчас `claude-sonnet-5.5`), обязательная;
-  - `AUDIT_MODEL_FREE` — бесплатный первый аудит (`gpt-6.1-terra`);
-  - `AUDIT_MODEL_FALLBACK` — повтор, если основная вернула ошибку или невалидный JSON (`deepseek-v4-pro`).
-- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) и `AUDIT_MAX_TOKENS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`. У terra и deepseek работает `none`.
+  - `AUDIT_MODEL_FREE` — бесплатный первый аудит (тоже `claude-sonnet-5.5`: бесплатный отчёт — витрина, тонкий отчёт Terra не подходит);
+  - `AUDIT_MODEL_FALLBACK` — повтор, если основная вернула ошибку или невалидный JSON (`gpt-6.1-terra`). DeepSeek убран: выдумывал статистику.
+- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) `AUDIT_MAX_TOKENS_<ROLE>` и `AUDIT_TIMEOUT_MS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`, у terra работает `none`. Таймаут Sonnet 300 с (замер до 235 с), Terra 180 с, общий таймаут аудита 11 мин.
 - Точные id берутся из `GET https://api.aitunnel.ru/v1/models`. Старый `claude-opus-5-fast` из AITunnel пропал, из-за этого падали аудиты.
 - Бесплатный кредит учитывается в `User.freeCreditsLeft` (это часть `credits`) и тратится первым. У аудита поле `tier` (`free`/`paid`), при ошибке кредит возвращается в тот же «карман».
 - Каждый вызов ИИ пишется в лог и в `Audit.aiAttempts`: модель, токены вход/выход/размышления, `cost_rub` из ответа AITunnel, время. Клиенту эти поля не отдаются.
@@ -97,7 +97,7 @@ deploy/
 ## Переменные окружения (backend/.env)
 
 Обязательные: `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, `AITUNNEL_API_KEY`, `AUDIT_MODEL_MAIN`.
-Модели: `AUDIT_MODEL_FREE`, `AUDIT_MODEL_FALLBACK`, `AUDIT_REASONING_MAIN|FREE|FALLBACK`, `AUDIT_MAX_TOKENS_MAIN|FREE|FALLBACK`.
+Модели: `AUDIT_MODEL_FREE`, `AUDIT_MODEL_FALLBACK`, `AUDIT_REASONING_MAIN|FREE|FALLBACK`, `AUDIT_MAX_TOKENS_MAIN|FREE|FALLBACK`, `AUDIT_TIMEOUT_MS_MAIN|FREE|FALLBACK`.
 Для оплаты и функций: `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
 Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
 Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`, `AI_MODEL` (читается как запасной вариант для MAIN), `AI_MAX_TOKENS`.
