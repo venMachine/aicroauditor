@@ -9,6 +9,11 @@ const AuditSchema = new mongoose.Schema({
   status: { type: String, enum: ['processing', 'done', 'failed'], default: 'done' },
   errorCode: { type: String, default: null },
   creditRefunded: { type: Boolean, default: false },
+  // free — оплачен бесплатным кредитом, paid — платным (от этого зависят модель и куда возвращать кредит)
+  tier: { type: String, enum: ['free', 'paid'], default: 'paid' },
+  model: { type: String, default: null },
+  // Каждый вызов ИИ: модель, токены, стоимость, время, успех
+  aiAttempts: { type: [mongoose.Schema.Types.Mixed], default: [] },
   finishedAt: { type: Date, default: null },
 
   score: { type: Number, min: 0, max: 100, default: null },

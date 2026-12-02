@@ -6,7 +6,7 @@ const PaymentSchema = new mongoose.Schema({
   externalId: { type: String, required: true, unique: true },
   amount: { type: Number, required: true },
   currency: { type: String, default: 'RUB' },
-  plan: { type: String, enum: ['single', 'monthly'], required: true },
+  plan: { type: String, enum: ['single', 'monthly', 'pack15'], required: true },
   credits: { type: Number, required: true },
   status: { type: String, enum: ['pending', 'succeeded', 'canceled', 'failed'], default: 'pending' },
   creditedAt: { type: Date, default: null },

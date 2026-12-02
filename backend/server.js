@@ -59,6 +59,7 @@ function createApp() {
 
 async function start() {
   validateEnv(logger)
+  require('./config/ai').validateAiConfig(logger)
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 })
   logger.info('MongoDB подключена')
 

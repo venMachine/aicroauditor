@@ -20,8 +20,9 @@ async function grantSignupCredits(user, ip) {
     }
   }
 
-  await User.updateOne({ _id: user._id }, { $inc: { credits } })
+  await User.updateOne({ _id: user._id }, { $inc: { credits, freeCreditsLeft: credits } })
   user.credits = (user.credits || 0) + credits
+  user.freeCreditsLeft = (user.freeCreditsLeft || 0) + credits
   return credits
 }
 

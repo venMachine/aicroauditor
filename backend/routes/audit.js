@@ -52,23 +52,33 @@ router.post('/run', auth, runLimiter, async (req, res) => {
       return res.status(429).json({ error: 'Дождитесь завершения текущих аудитов', code: 'too_many_in_progress' })
     }
 
-    // Атомарное списание: два параллельных запроса не смогут потратить один кредит дважды
-    const user = await User.findOneAndUpdate(
-      { _id: req.userId, credits: { $gte: 1 } },
-      { $inc: { credits: -1 } },
+    // Атомарное списание: два параллельных запроса не смогут потратить один кредит дважды.
+    // Сначала тратится бесплатный кредит (аудит пойдёт через AUDIT_MODEL_FREE), потом платные.
+    let tier = 'free'
+    let user = await User.findOneAndUpdate(
+      { _id: req.userId, credits: { $gte: 1 }, freeCreditsLeft: { $gte: 1 } },
+      { $inc: { credits: -1, freeCreditsLeft: -1 } },
       { new: true }
     )
+    if (!user) {
+      tier = 'paid'
+      user = await User.findOneAndUpdate(
+        { _id: req.userId, credits: { $gte: 1 } },
+        { $inc: { credits: -1 } },
+        { new: true }
+      )
+    }
     if (!user) return res.status(403).json({ error: 'Недостаточно кредитов', code: 'no_credits' })
 
     let audit
     try {
-      audit = await Audit.create({ userId: user._id, url, language, originalLanguage: language, status: 'processing' })
+      audit = await Audit.create({ userId: user._id, url, language, originalLanguage: language, status: 'processing', tier })
     } catch (error) {
-      await User.updateOne({ _id: user._id }, { $inc: { credits: 1 } })
+      await User.updateOne({ _id: user._id }, { $inc: tier === 'free' ? { credits: 1, freeCreditsLeft: 1 } : { credits: 1 } })
       throw error
     }
 
-    logger.info(`Аудит ${audit._id} запущен: ${url} (${language})`)
+    logger.info(`Аудит ${audit._id} запущен: ${url} (${language}, ${tier})`)
     setImmediate(() => runAuditJob(audit._id).catch(e => logger.error('runAuditJob:', e.message)))
 
     res.status(202).json({ _id: audit._id, status: audit.status, url, language, createdAt: audit.createdAt, credits: user.credits })
@@ -95,7 +105,8 @@ router.get('/', auth, async (req, res) => {
 // ===== ОДИН АУДИТ =====
 router.get('/:id', auth, validId, async (req, res) => {
   try {
-    const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId })
+    // Технические поля (модель, токены, стоимость) клиенту не отдаём
+    const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId }).select('-aiAttempts -model')
     if (!audit) return res.status(404).json({ error: 'Not found', code: 'not_found' })
     res.json(audit)
   } catch (error) {

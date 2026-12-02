@@ -81,3 +81,17 @@ test('отменённый платёж помечается canceled', async ()
   assert.equal(payments.get(event.object.id).status, 'canceled')
   assert.equal(users.get('u1').credits, 0)
 })
+
+test('пакет 15 аудитов: 6 990 ₽ → 15 кредитов', async () => {
+  const { deps, users } = makeDeps(succeeded({ amount: { value: '6990.00', currency: 'RUB' }, metadata: { user_id: 'u1', plan: 'pack15' } }))
+  const res = await processYookassaNotification(event, deps)
+  assert.equal(res.credits, 15)
+  assert.equal(users.get('u1').credits, 15)
+})
+
+test('пакет 15 по цене пакета 5 — не начисляется', async () => {
+  const { deps, users } = makeDeps(succeeded({ amount: { value: '2990.00', currency: 'RUB' }, metadata: { user_id: 'u1', plan: 'pack15' } }))
+  const res = await processYookassaNotification(event, deps)
+  assert.equal(res.ignored, 'amount_mismatch')
+  assert.equal(users.get('u1').credits, 0)
+})

@@ -3,10 +3,8 @@ const { extractJson, validateReport } = require('../utils/aiJson')
 const { intEnv } = require('../config/env')
 const logger = require('../utils/logger')
 
-// Модель и лимиты настраиваются через env; значения по умолчанию — как было в проекте
-const AI_MODEL = process.env.AI_MODEL || 'claude-opus-5-fast'
-const AI_MAX_TOKENS = intEnv('AI_MAX_TOKENS', 50000)
-const AI_TIMEOUT_MS = intEnv('AI_TIMEOUT_MS', 180000)
+// Модели задаются в config/ai.js через env; здесь только таймаут запроса
+const AI_TIMEOUT_MS = intEnv('AI_TIMEOUT_MS', 240000)
 
 let client = null
 function getClient() {
@@ -296,48 +294,84 @@ const SYSTEM_PROMPTS = {
   en: 'You are a senior web auditor. Respond only in JSON format. DO NOT use emojis. Write in English. Provide the most detailed responses possible.'
 }
 
-async function requestReport(messages) {
-  const started = Date.now()
-  const response = await getClient().chat.completions.create(
-    { model: AI_MODEL, messages, max_tokens: AI_MAX_TOKENS, temperature: 0.3 },
-    { timeout: AI_TIMEOUT_MS }
-  )
-  const usage = response.usage || {}
-  logger.info(`ИИ ответил за ${Math.round((Date.now() - started) / 1000)} с, модель ${AI_MODEL}, токены: вход ${usage.prompt_tokens ?? '?'}, выход ${usage.completion_tokens ?? '?'}`)
-  const choice = response.choices?.[0]
-  if (choice?.finish_reason === 'length') logger.warn('Ответ ИИ обрезан по max_tokens')
-  return choice?.message?.content || ''
-}
-
-async function auditWebsite(url, pageData, metrics, language = 'ru') {
+function buildMessages(url, pageData, metrics, language) {
   const lang = language === 'en' ? 'en' : 'ru'
-  const messages = [
+  return [
     { role: 'system', content: SYSTEM_PROMPTS[lang] },
     { role: 'user', content: getAuditPrompt(url, pageData, metrics, lang) }
   ]
-
-  let lastError
-  // Повторяем только при битом/неполном JSON — сетевые ошибки ретраит сам SDK
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    let content
-    try {
-      content = await requestReport(messages)
-    } catch (error) {
-      logger.error('Ошибка запроса к ИИ:', error.status || '', error.message)
-      const err = new Error('AI request failed: ' + error.message)
-      err.code = 'ai_failed'
-      throw err
-    }
-    try {
-      return validateReport(extractJson(content))
-    } catch (error) {
-      lastError = error
-      logger.warn(`Ответ ИИ не разобран (попытка ${attempt}): ${error.message}`)
-    }
-  }
-  const err = new Error('AI returned invalid JSON: ' + lastError.message)
-  err.code = 'ai_invalid'
-  throw err
 }
 
-module.exports = { auditWebsite, getAuditPrompt }
+const usageOf = (cfg, response, ms) => {
+  const u = response?.usage || {}
+  return {
+    role: cfg.role,
+    model: cfg.model,
+    promptTokens: u.prompt_tokens ?? null,
+    completionTokens: u.completion_tokens ?? null,
+    reasoningTokens: u.completion_tokens_details?.reasoning_tokens ?? null,
+    costRub: typeof u.cost_rub === 'number' ? u.cost_rub : null,
+    finishReason: response?.choices?.[0]?.finish_reason ?? null,
+    ms
+  }
+}
+
+// Один запрос к одной модели. Возвращает { report, usage } или бросает ошибку с полями code и usage.
+async function generateReport(cfg, messages, client = getClient()) {
+  const started = Date.now()
+  const body = { model: cfg.model, messages, max_tokens: cfg.maxTokens, temperature: 0.3 }
+  if (cfg.reasoningEffort) body.reasoning = { effort: cfg.reasoningEffort }
+
+  let response
+  try {
+    response = await client.chat.completions.create(body, { timeout: AI_TIMEOUT_MS })
+  } catch (error) {
+    const err = new Error(`AI request failed (${cfg.model}): ${error.status || ''} ${error.message}`)
+    err.code = 'ai_failed'
+    err.usage = usageOf(cfg, null, Date.now() - started)
+    throw err
+  }
+
+  const usage = usageOf(cfg, response, Date.now() - started)
+  logger.info(`ИИ [${cfg.role}] ${cfg.model}: ${Math.round(usage.ms / 1000)} с, вход ${usage.promptTokens ?? '?'}, выход ${usage.completionTokens ?? '?'} (размышления ${usage.reasoningTokens ?? 0}), ${usage.costRub ?? '?'} ₽`)
+  if (usage.finishReason === 'length') logger.warn(`Ответ ${cfg.model} обрезан по max_tokens=${cfg.maxTokens}`)
+
+  try {
+    const report = validateReport(extractJson(response.choices?.[0]?.message?.content || ''))
+    return { report, usage }
+  } catch (error) {
+    const err = new Error(`AI returned invalid JSON (${cfg.model}): ${error.message}`)
+    err.code = 'ai_invalid'
+    err.usage = usage
+    throw err
+  }
+}
+
+// Аудит по цепочке моделей: основная, при ошибке или невалидном JSON — запасная.
+// Возвращает { report, attempts }; если все модели не справились — бросает ошибку с attempts.
+async function auditWebsite(url, pageData, metrics, language, chain, client) {
+  if (!Array.isArray(chain) || chain.length === 0) {
+    const err = new Error('Не настроена модель ИИ (AUDIT_MODEL_MAIN)')
+    err.code = 'ai_failed'
+    err.attempts = []
+    throw err
+  }
+  const messages = buildMessages(url, pageData, metrics, language)
+  const attempts = []
+  let lastError
+  for (const cfg of chain) {
+    try {
+      const { report, usage } = await generateReport(cfg, messages, client)
+      attempts.push({ ...usage, ok: true })
+      return { report, attempts, model: cfg.model }
+    } catch (error) {
+      lastError = error
+      attempts.push({ ...(error.usage || { role: cfg.role, model: cfg.model }), ok: false, error: error.code })
+      logger.warn(`Модель ${cfg.model} не справилась: ${error.message}`)
+    }
+  }
+  lastError.attempts = attempts
+  throw lastError
+}
+
+module.exports = { auditWebsite, generateReport, buildMessages, getAuditPrompt }
