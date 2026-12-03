@@ -333,3 +333,49 @@ test('цифры без источника: повтор с припиской �
   assert.match(calls.messages[1].at(-1).content, /Убери цифры без источника/)
   assert.equal((await Audit.findById(audit._id)).status, 'done')
 })
+
+// ===== Подоценки: один источник для страницы и PDF =====
+
+test('подоценки в API (/:id и /shared/:token) совпадают с подоценками PDF; конверсия — из нового отчёта', async () => {
+  const { createApp } = require('../server')
+  const { subscores } = require('../services/pdfService')
+  const server = createApp().listen(0)
+  await new Promise(r => server.once('listening', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  try {
+    const { audit } = await newAudit()
+    await runner.runAuditJob(audit._id)
+    await Audit.updateOne({ _id: audit._id }, { $set: { shareToken: 'Abcdefghijklmnopqrstuv' } })
+    const doc = await Audit.findById(audit._id)
+    const headers = { Authorization: `Bearer ${jwt.sign({ userId: String(doc.userId) }, process.env.JWT_SECRET)}` }
+
+    const own = await (await fetch(`${base}/api/audit/${audit._id}`, { headers })).json()
+    const shared = await (await fetch(`${base}/api/audit/shared/Abcdefghijklmnopqrstuv`)).json()
+    const pdf = subscores(doc)
+    assert.deepEqual(own.subscores, pdf)
+    assert.deepEqual(shared.subscores, pdf)
+    assert.deepEqual(pdf.map(s => s.key), ['conversion', 'ux', 'seo', 'speed', 'security'])
+    assert.equal(pdf.find(s => s.key === 'security').value, 63) // серверная проверка, а не 99 из ответа модели
+    assert.equal(pdf.find(s => s.key === 'conversion').value, 60)
+  } finally {
+    server.close()
+  }
+})
+
+test('ссылка «Поделиться» строится от PUBLIC_URL, а не от FRONTEND_URL', async () => {
+  const { createApp } = require('../server')
+  const server = createApp().listen(0)
+  await new Promise(r => server.once('listening', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  process.env.PUBLIC_URL = 'https://aicroauditor.com/'
+  try {
+    const { audit } = await newAudit()
+    await runner.runAuditJob(audit._id)
+    const headers = { Authorization: `Bearer ${jwt.sign({ userId: String(audit.userId) }, process.env.JWT_SECRET)}` }
+    const body = await (await fetch(`${base}/api/audit/${audit._id}/share`, { method: 'POST', headers })).json()
+    assert.match(body.url, /^https:\/\/aicroauditor\.com\/r\/[A-Za-z0-9_-]{22}$/)
+  } finally {
+    delete process.env.PUBLIC_URL
+    server.close()
+  }
+})

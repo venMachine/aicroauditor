@@ -58,13 +58,13 @@ test('PDF строится с кириллицей и без ошибок', asyn
   const pdf = Buffer.concat(chunks)
   assert.equal(pdf.subarray(0, 4).toString(), '%PDF')
   assert.ok(pdf.length > 10000)
-  assert.ok(pdf.includes('DejaVuSans'), 'шрифт с кириллицей встроен')
+  assert.ok(pdf.includes('Unbounded') && pdf.includes('GolosText'), 'фирменные шрифты встроены')
 })
 
 test('PDF: обложка с подоценками строится и при отсутствии части данных', async () => {
   const { subscores } = require('../services/pdfService')
   const audit = { _id: 'x', url: 'https://example.com/', score: 72, createdAt: new Date(), language: 'ru', metrics: { performance: 81 }, fullReport: { score: 72, seo_audit: { score: 70, issues: [] } } }
-  assert.deepEqual(subscores(audit).map(([k, v]) => [k, v]), [['ux', null], ['seo', 70], ['speed', 81], ['security', null]])
+  assert.deepEqual(subscores(audit).map(s => [s.key, s.value]), [['ux', null], ['seo', 70], ['speed', 81], ['security', null]])
   const stream = new PassThrough()
   const chunks = []
   stream.on('data', c => chunks.push(c))

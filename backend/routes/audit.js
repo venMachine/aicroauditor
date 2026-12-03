@@ -8,6 +8,7 @@ const { startAudit } = require('../services/credits')
 const { normalizeUrl, assertSafeUrl } = require('../utils/urlGuard')
 const { runAuditJob } = require('../services/auditRunner')
 const { buildAuditPdf } = require('../services/pdfService')
+const { withSubscores } = require('../utils/subscores')
 const { intEnv } = require('../config/env')
 const logger = require('../utils/logger')
 
@@ -108,6 +109,8 @@ router.get('/', auth, async (req, res) => {
 // ===== ПУБЛИЧНАЯ ССЫЛКА «ПОДЕЛИТЬСЯ» =====
 // Токен — 16 случайных байт (22 символа base64url). Публично отдаём только сам отчёт, без владельца и служебных полей.
 const SHARE_RE = /^[A-Za-z0-9_-]{22}$/
+// Адрес сайта для публичных ссылок: PUBLIC_URL (например https://aicroauditor.com), иначе FRONTEND_URL
+const publicUrl = () => String(process.env.PUBLIC_URL || process.env.FRONTEND_URL || '').trim().replace(/\/+$/, '')
 const PUBLIC_FIELDS = 'url score status language metrics fullReport createdAt finishedAt'
 const sharedLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false })
 
@@ -120,7 +123,7 @@ router.get('/shared/:token', sharedLimiter, async (req, res) => {
   try {
     const audit = await findShared(req.params.token)
     if (!audit || audit.status === 'failed') return res.status(404).json({ error: 'Not found', code: 'not_found' })
-    res.json(audit)
+    res.json(withSubscores(audit))
   } catch (error) {
     logger.error('Ошибка публичного отчёта:', error.message)
     res.status(500).json({ error: 'Ошибка сервера' })
@@ -150,7 +153,7 @@ router.post('/:id/share', auth, validId, async (req, res) => {
       audit.shareToken = crypto.randomBytes(16).toString('base64url')
       await audit.save()
     }
-    res.json({ token: audit.shareToken, url: `${process.env.FRONTEND_URL}/r/${audit.shareToken}` })
+    res.json({ token: audit.shareToken, url: `${publicUrl()}/r/${audit.shareToken}` })
   } catch (error) {
     logger.error('Ошибка создания ссылки:', error.message)
     res.status(500).json({ error: 'Ошибка сервера' })
@@ -173,7 +176,7 @@ router.get('/:id', auth, validId, async (req, res) => {
     // Технические поля (модель, токены, стоимость) клиенту не отдаём
     const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId }).select('-aiAttempts -model')
     if (!audit) return res.status(404).json({ error: 'Not found', code: 'not_found' })
-    res.json(audit)
+    res.json(withSubscores(audit))
   } catch (error) {
     logger.error('Ошибка получения аудита:', error.message)
     res.status(500).json({ error: 'Ошибка сервера' })
