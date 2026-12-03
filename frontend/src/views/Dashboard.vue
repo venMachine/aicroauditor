@@ -69,6 +69,12 @@
               :disabled="pdfLoading === audit._id"
             >{{ pdfLoading === audit._id ? '…' : $t('dashboard.history.pdf') }}</button>
             <button
+              v-if="audit.status === 'failed'"
+              @click="retryAudit(audit)"
+              class="btn btn-primary btn-sm"
+              :disabled="retrying === audit._id"
+            >{{ retrying === audit._id ? '…' : $t('dashboard.history.retry') }}</button>
+            <button
               v-if="audit.status !== 'processing'"
               @click="deleteAudit(audit._id)"
               class="btn btn-danger btn-sm"
@@ -123,6 +129,23 @@ const runAudit = async () => {
     errorMsg.value = apiErrorMessage(err, t)
   } finally {
     loading.value = false
+  }
+}
+
+// Повтор неудавшегося аудита: кредит за него уже вернулся, новый запуск списывает его же
+const retrying = ref(null)
+const retryAudit = async (audit) => {
+  errorMsg.value = ''
+  retrying.value = audit._id
+  try {
+    const res = await axios.post(`/api/audit/${audit._id}/retry`)
+    if (store.user && typeof res.data.credits === 'number') store.user.credits = res.data.credits
+    store.fetchAudits().catch(() => {})
+    router.push('/audit/' + res.data._id)
+  } catch (err) {
+    errorMsg.value = t('dashboard.history.retry_error') + ': ' + apiErrorMessage(err, t)
+  } finally {
+    retrying.value = null
   }
 }
 
