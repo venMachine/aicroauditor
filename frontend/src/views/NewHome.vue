@@ -1,213 +1,138 @@
 <template>
-  <div class="lp">
-    <!-- Шапка -->
-    <header class="lp-header">
-      <div class="wrap header-row">
-        <router-link to="/new" class="logo" aria-label="AI CRO Auditor, на главную">
-          <span class="logo-mark" aria-hidden="true"><ScanSearch :size="18" :stroke-width="2.2" /></span>
-          <span>AI CRO Auditor</span>
-        </router-link>
-        <nav class="header-nav" aria-label="Разделы">
-          <a href="#sample">Пример отчёта</a>
-          <a href="#pricing">Тарифы</a>
-          <a href="#faq">Вопросы</a>
-        </nav>
-        <div class="header-actions">
-          <router-link to="/login" class="btn btn-sm btn-outline-light">Войти</router-link>
-          <a href="#top" class="btn btn-sm btn-glow hide-sm">Проверить бесплатно</a>
+  <div class="ai">
+    <!-- Сцена: первый экран и «Что в отчёте». На десктопе лупа при прокрутке приближается,
+         и сквозь стекло проступает следующий блок (scrollScene.js). Без JS, на телефоне и
+         при prefers-reduced-motion — два обычных блока друг за другом. -->
+    <div ref="stage" class="stage">
+      <div class="stage-inner">
+        <section class="hero" aria-labelledby="hero-h">
+          <header class="top wrap">
+            <router-link to="/new" class="logo" aria-label="AI CRO Auditor, на главную">AI CRO Auditor</router-link>
+            <nav class="nav" aria-label="Разделы">
+              <a href="#report">Что в отчёте</a>
+              <a href="#pricing">Цены</a>
+              <a href="#faq">Вопросы</a>
+            </nav>
+            <router-link to="/login" class="login">Войти</router-link>
+          </header>
+
+          <div ref="media" class="hero-media">
+            <div ref="layer" class="hero-layer">
+              <picture>
+                <source media="(max-width: 767px)" type="image/avif" :srcset="set('hero-m', [640, 828], 'avif')" sizes="100vw" />
+                <source media="(max-width: 767px)" type="image/webp" :srcset="set('hero-m', [640, 828], 'webp')" sizes="100vw" />
+                <source type="image/avif" :srcset="set('hero', [768, 1024, 1536], 'avif')" sizes="100vw" />
+                <source type="image/webp" :srcset="set('hero', [768, 1024, 1536], 'webp')" sizes="100vw" />
+                <img src="/landing/ai/hero-1536.webp" width="1536" height="864" alt="" fetchpriority="high" decoding="async" />
+              </picture>
+            </div>
+            <div ref="glints" class="glints" aria-hidden="true"></div>
+          </div>
+
+          <div ref="text" class="hero-text wrap">
+            <h1 id="hero-h">Видим, где ваш сайт теряет клиентов</h1>
+            <p class="lead">ИИ проверит страницу по конверсии, UX и SEO и даст план: что исправить первым.</p>
+            <UrlForm input-id="hero-url" dark />
+          </div>
+        </section>
+
+        <section id="report" ref="report" class="report" aria-labelledby="report-h">
+          <div class="report-inner wrap">
+            <div class="report-head">
+              <h2 id="report-h">Что в отчёте</h2>
+              <p>Проверяем одну страницу по ссылке: главную, лендинг или карточку товара.</p>
+            </div>
+            <ul class="report-grid">
+              <li v-for="f in features" :key="f.title">
+                <picture class="obj">
+                  <source type="image/avif" :srcset="set(f.img, [240, 480], 'avif')" sizes="128px" />
+                  <img :src="`/landing/ai/${f.img}-240.webp`" :srcset="set(f.img, [240, 480], 'webp')" sizes="128px" width="240" height="240" alt="" loading="lazy" decoding="async" />
+                </picture>
+                <div>
+                  <h3>{{ f.title }}</h3>
+                  <p>{{ f.text }}</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <FindingsMarquee />
+
+    <!-- Как проходит проверка -->
+    <section class="steps-sec" aria-labelledby="steps-h">
+      <div class="wrap">
+        <h2 id="steps-h">Как проходит проверка</h2>
+        <ol class="steps">
+          <li v-for="(s, i) in steps" :key="s.title">
+            <picture class="step-obj">
+              <source type="image/avif" :srcset="set(s.img, [240, 480], 'avif')" sizes="180px" />
+              <img :src="`/landing/ai/${s.img}-240.webp`" :srcset="set(s.img, [240, 480], 'webp')" sizes="180px" width="240" height="240" alt="" loading="lazy" decoding="async" />
+            </picture>
+            <span class="step-n" aria-hidden="true">{{ i + 1 }}</span>
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.text }}</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Цены -->
+    <section id="pricing" class="pricing-sec" aria-labelledby="pricing-h">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2 id="pricing-h">Цены</h2>
+          <p>Первый аудит бесплатный. Дальше один кредит на одну проверку.</p>
+        </div>
+        <ul class="plans">
+          <li v-for="p in plans" :key="p.title">
+            <h3>{{ p.title }}</h3>
+            <p class="price">{{ p.price }}</p>
+            <p class="per">{{ p.per }}</p>
+            <p class="plan-text">{{ p.text }}</p>
+            <router-link to="/register" class="btn btn-line">Купить</router-link>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Вопросы -->
+    <section id="faq" class="faq-sec" aria-labelledby="faq-h">
+      <div class="wrap faq-grid">
+        <h2 id="faq-h">Вопросы</h2>
+        <div class="faq">
+          <div v-for="(q, i) in faq" :key="q.q" :class="['faq-item', { open: openFaq === i }]">
+            <h3>
+              <button type="button" :id="`faq-b-${i}`" :aria-expanded="openFaq === i" :aria-controls="`faq-p-${i}`" @click="openFaq = openFaq === i ? -1 : i">
+                <span>{{ q.q }}</span>
+                <span class="plus" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div :id="`faq-p-${i}`" class="faq-panel" role="region" :aria-labelledby="`faq-b-${i}`">
+              <div><p>{{ q.a }}</p></div>
+            </div>
+          </div>
         </div>
       </div>
-    </header>
+    </section>
 
-    <main>
-      <!-- Первый экран -->
-      <section id="top" class="hero dark">
-        <span class="glow glow-hero" aria-hidden="true"></span>
-        <div class="wrap hero-grid">
-          <div class="hero-text">
-            <h1>
-              Найдём, где <span class="nw">ваш сайт</span>
-              <span class="hl">теряет заявки<svg class="hl-line" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
-                <defs><linearGradient id="hl-grad" x1="0" x2="1"><stop offset="0" stop-color="#818cf8" /><stop offset="1" stop-color="#c084fc" /></linearGradient></defs>
-                <path d="M3 17 C 70 7, 160 5, 297 12" pathLength="1" /></svg></span>
-            </h1>
-            <p class="lead">ИИ проверит страницу по конверсии, UX и SEO и даст план: что исправить первым.</p>
-            <UrlForm input-id="hero-url" dark typing />
-          </div>
-          <div class="hero-visual">
-            <HeroReport class="tilt" />
-          </div>
-        </div>
-      </section>
+    <!-- Финал -->
+    <section class="final" aria-labelledby="final-h">
+      <picture class="final-media" aria-hidden="true">
+        <source type="image/avif" :srcset="set('final', [768, 1024, 1536], 'avif')" sizes="(max-width: 767px) 100vw, 60vw" />
+        <img :src="'/landing/ai/final-1024.webp'" :srcset="set('final', [768, 1024, 1536], 'webp')" sizes="(max-width: 767px) 100vw, 60vw" width="1536" height="864" alt="" loading="lazy" decoding="async" />
+      </picture>
+      <div class="final-inner wrap">
+        <h2 id="final-h">Проверьте свою страницу</h2>
+        <p class="lead">Вставьте ссылку. Первый отчёт бесплатно.</p>
+        <UrlForm input-id="final-url" dark />
+      </div>
+    </section>
 
-      <!-- Пример отчёта -->
-      <section id="sample" class="section alt">
-        <div class="wrap">
-          <div class="section-head" v-reveal>
-            <h2>Пример отчёта</h2>
-            <p>Аудит aicroauditor.com от {{ report.date }}, до редизайна. Метки на скриншоте показывают, где проблема. По этому отчёту мы и переделали главную.</p>
-          </div>
-          <SampleReport v-reveal />
-          <div class="pdf" v-reveal>
-            <div class="pdf-pages" aria-hidden="true">
-              <div class="page">
-                <div class="pg-brand">AI CRO Auditor</div>
-                <div class="pg-title">Аудит сайта</div>
-                <div class="pg-domain">{{ report.domain }}</div>
-                <div class="pg-date">{{ report.date }}</div>
-                <div class="pg-ring"><ScoreRing :value="report.score" :size="64" :stroke="5" /></div>
-              </div>
-              <div class="page">
-                <div class="pg-h">Главные проблемы</div>
-                <div v-for="(i, idx) in report.issues" :key="idx" :class="['pg-item', 'edge-' + i.priority]">
-                  <span class="pg-line w80"></span><span class="pg-line w60"></span>
-                </div>
-              </div>
-              <div class="page">
-                <div class="pg-h">План работ</div>
-                <div v-for="n in 4" :key="n" class="pg-week">
-                  <span class="pg-week-n">Неделя {{ n }}</span>
-                  <span class="pg-line w70"></span><span class="pg-line w50"></span>
-                </div>
-              </div>
-            </div>
-            <div class="pdf-text">
-              <p class="pdf-caption"><FileText :size="18" aria-hidden="true" /> Тот же отчёт в PDF</p>
-              <p class="muted">Обложка с доменом и датой, затем проблемы по приоритетам и план работ. Можно отправить команде или клиенту.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Что внутри -->
-      <section class="section">
-        <div class="wrap">
-          <div class="section-head" v-reveal>
-            <h2>Что внутри отчёта</h2>
-            <p>Проверяется одна страница по ссылке: главная, лендинг или карточка товара.</p>
-          </div>
-          <ul class="features">
-            <li v-for="(f, idx) in features" :key="f.title" class="card lift" v-reveal="idx">
-              <span class="icon-box" aria-hidden="true"><component :is="f.icon" :size="20" :stroke-width="1.8" /></span>
-              <h3>{{ f.title }}</h3>
-              <p>{{ f.text }}</p>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Как это работает -->
-      <section class="section alt">
-        <div class="wrap">
-          <div class="section-head" v-reveal><h2>Как это работает</h2></div>
-          <ol class="steps" v-reveal>
-            <li v-for="(s, idx) in steps" :key="s.title" :style="{ '--i': idx }">
-              <span class="step-circle" aria-hidden="true"><component :is="s.icon" :size="22" :stroke-width="1.8" /></span>
-              <span class="step-n">Шаг {{ idx + 1 }}</span>
-              <h3>{{ s.title }}</h3>
-              <p>{{ s.text }}</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <!-- Кому подходит -->
-      <section class="section">
-        <div class="wrap">
-          <div class="section-head" v-reveal><h2>Кому подходит</h2></div>
-          <ul class="audience">
-            <li v-for="(a, idx) in audience" :key="a.title" class="card lift" v-reveal="idx">
-              <span class="icon-box" aria-hidden="true"><component :is="a.icon" :size="20" :stroke-width="1.8" /></span>
-              <h3>{{ a.title }}</h3>
-              <p>{{ a.text }}</p>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Сравнение с ручным аудитом -->
-      <section class="section alt">
-        <div class="wrap compare-grid">
-          <div v-reveal>
-            <h2>Ручной аудит или ИИ</h2>
-            <p class="lead-sm">Ручной аудит конверсии у агентств стоит от 3 600 до 90 000 ₽ и занимает несколько дней. Здесь 999 ₽ и несколько минут.</p>
-            <p class="caveat">ИИ-аудит не заменяет эксперта, но показывает, с чего начать.</p>
-          </div>
-          <div class="card compare" ref="compareEl" v-reveal="1">
-            <div class="cmp-row cmp-head"><span></span><span>Агентство</span><span>AI CRO Auditor</span></div>
-            <div class="cmp-row">
-              <span>Цена</span>
-              <span class="big"><span class="nw">{{ fmt(cMin.value.value) }}</span>–<span class="nw">{{ fmt(cMax.value.value) }} ₽</span></span>
-              <strong class="big accent nw">{{ fmt(cOur.value.value) }} ₽</strong>
-            </div>
-            <div class="cmp-row"><span>Срок</span><span>несколько дней</span><strong>несколько минут</strong></div>
-            <div class="cmp-row"><span>Глубина</span><span>эксперт смотрит весь сайт, аналитику, интервью</span><strong>одна страница по открытым данным</strong></div>
-            <div class="cmp-src">
-              <p class="muted small">Цены агентств по открытым прайсам, страницы прочитаны 02.12.2026:</p>
-              <ul>
-                <li v-for="s in agencySources" :key="s.url"><a :href="s.url" target="_blank" rel="nofollow noopener noreferrer">{{ s.name }}</a>: {{ s.price }}</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Тарифы -->
-      <section id="pricing" class="section">
-        <div class="wrap">
-          <div class="section-head" v-reveal>
-            <h2>Тарифы</h2>
-            <p>Первый аудит бесплатный. Дальше аудиты покупаются кредитами: один кредит на одну проверку.</p>
-          </div>
-          <ul class="plans">
-            <li v-for="(p, idx) in plans" :key="p.title" :class="['card plan lift', { featured: p.featured }]" v-reveal="idx">
-              <span v-if="p.featured" class="plan-badge">Выгоднее</span>
-              <h3>{{ p.title }}</h3>
-              <p class="price">{{ p.price }}</p>
-              <p class="per">{{ p.per }}</p>
-              <p class="plan-text">{{ p.text }}</p>
-              <ul class="plan-list">
-                <li><Check :size="16" aria-hidden="true" /> Полный отчёт и PDF</li>
-                <li v-if="p.pack"><Check :size="16" aria-hidden="true" /> Кредиты не сгорают</li>
-              </ul>
-              <router-link to="/register" :class="['btn plan-btn', p.featured ? 'btn-glow' : 'btn-ghost']">Купить</router-link>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Вопросы -->
-      <section id="faq" class="section alt">
-        <div class="wrap faq-grid">
-          <h2 v-reveal>Вопросы</h2>
-          <div class="faq" v-reveal="1">
-            <div v-for="(q, idx) in faq" :key="q.q" :class="['faq-item', { open: openFaq === idx }]">
-              <h3 class="faq-h">
-                <button type="button" :id="`faq-btn-${idx}`" :aria-expanded="openFaq === idx" :aria-controls="`faq-panel-${idx}`" @click="openFaq = openFaq === idx ? -1 : idx">
-                  <span>{{ q.q }}</span><ChevronDown class="chev" :size="18" aria-hidden="true" />
-                </button>
-              </h3>
-              <div class="faq-panel" :id="`faq-panel-${idx}`" role="region" :aria-labelledby="`faq-btn-${idx}`">
-                <div class="faq-inner"><p>{{ q.a }}</p></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Финальный призыв -->
-      <section class="final dark">
-        <span class="glow glow-final" aria-hidden="true"></span>
-        <div class="wrap final-inner" v-reveal>
-          <h2>Проверьте свою страницу</h2>
-          <p class="lead-sm">Вставьте ссылку. Первый отчёт бесплатно.</p>
-          <UrlForm input-id="final-url" dark />
-        </div>
-      </section>
-    </main>
-
-    <footer class="lp-footer">
-      <div class="wrap footer-row">
+    <footer class="foot">
+      <div class="wrap foot-row">
         <span>© 2026 AI CRO Auditor</span>
         <nav aria-label="Документы">
           <router-link to="/offer">Публичная оферта</router-link>
@@ -221,60 +146,56 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import '../components/landing/landing.css'
-import {
-  ScanSearch, ChevronDown, FileText, Check, ListChecks, Gauge, MousePointerClick, Search, ShieldCheck,
-  ClipboardList, Link2, Sparkles, FileCheck2, Store, Megaphone, Briefcase
-} from 'lucide-vue-next'
-import ScoreRing from '../components/landing/ScoreRing.vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import '../components/landing/ai.css'
 import UrlForm from '../components/landing/UrlForm.vue'
-import HeroReport from '../components/landing/HeroReport.vue'
-import SampleReport from '../components/landing/SampleReport.vue'
-import { sampleReport as report, agencySources } from '../components/landing/sample.js'
-import { vReveal, useCountUp, onVisible, formatNum as fmt } from '../components/landing/motion'
+import FindingsMarquee from '../components/landing/FindingsMarquee.vue'
 
-// Счётчики в сравнении запускаются, когда блок появился на экране
-const compareEl = ref(null)
-const cMin = useCountUp(3600)
-const cMax = useCountUp(90000)
-const cOur = useCountUp(999)
-onVisible(compareEl, () => { cMin.start(150); cMax.start(150); cOur.start(150) })
+const set = (name, widths, ext) => widths.map(w => `/landing/ai/${name}-${w}.${ext} ${w}w`).join(', ')
 
-const openFaq = ref(-1)
+const stage = ref(null)
+const media = ref(null)
+const layer = ref(null)
+const glints = ref(null)
+const text = ref(null)
+const report = ref(null)
+let cleanup = null
+
+onMounted(async () => {
+  const { sceneAllowed, setupScene } = await import('../components/landing/scrollScene.js')
+  if (!sceneAllowed()) return
+  cleanup = await setupScene({ stage: stage.value, media: media.value, layer: layer.value, glints: glints.value, text: text.value, report: report.value })
+})
+onBeforeUnmount(() => cleanup?.())
+
+const openFaq = ref(0)
 
 const features = [
-  { icon: ListChecks, title: 'Оценка и главные проблемы', text: 'Общая оценка из 100 и пять проблем, с которых стоит начать.' },
-  { icon: Gauge, title: 'Скорость', text: 'Замер PageSpeed и Core Web Vitals: LCP, CLS, INP с нормами Google.' },
-  { icon: MousePointerClick, title: 'UX и конверсия', text: 'Первый экран, кнопки, формы, доверие: что мешает оставить заявку.' },
-  { icon: Search, title: 'SEO', text: 'Заголовки, мета-теги, структура страницы и что из этого видит поисковик.' },
-  { icon: ShieldCheck, title: 'Безопасность', text: 'HTTPS, заголовки безопасности, cookies, политика конфиденциальности.' },
-  { icon: ClipboardList, title: 'План и PDF', text: 'Порядок работ по неделям и отчёт в PDF для команды или клиента.' }
+  { img: 'icon-score', title: 'Оценка и главные проблемы', text: 'Оценка из 100 и пять проблем, с которых стоит начать.' },
+  { img: 'icon-button', title: 'Конверсия и UX', text: 'Первый экран, кнопки, формы, доверие: что мешает оставить заявку.' },
+  { img: 'icon-speed', title: 'Скорость', text: 'PageSpeed и Core Web Vitals: LCP, CLS, INP с нормами Google.' },
+  { img: 'icon-seo', title: 'SEO', text: 'Заголовки, мета-теги и структура страницы глазами поисковика.' },
+  { img: 'icon-security', title: 'Безопасность', text: 'HTTPS, заголовки безопасности, cookies, политика конфиденциальности.' },
+  { img: 'icon-plan', title: 'План и PDF', text: 'Порядок работ по неделям и отчёт в PDF для команды или клиента.' }
 ]
 
 const steps = [
-  { icon: Link2, title: 'Вставьте ссылку', text: 'Главная, лендинг или карточка товара. Регистрация занимает полминуты.' },
-  { icon: Sparkles, title: 'Анализ за несколько минут', text: 'Открываем страницу, замеряем скорость в PageSpeed, проверяем безопасность. ИИ разбирает конверсию, UX и SEO.' },
-  { icon: FileCheck2, title: 'Отчёт и план', text: 'Проблемы по приоритетам, что сделать по каждой и PDF, который можно переслать.' }
-]
-
-const audience = [
-  { icon: Store, title: 'Владельцу бизнеса', text: 'Сайт есть, заявок мало, агентство пока дорого. Отчёт покажет, что поправить в первую очередь.' },
-  { icon: Megaphone, title: 'Маркетологу', text: 'Проверить посадочную страницу перед запуском рекламы: оффер, кнопки, форма, скорость.' },
-  { icon: Briefcase, title: 'Агентству и фрилансеру', text: 'Первичный аудит для нового клиента за несколько минут. PDF можно отдать клиенту.' }
+  { img: 'step-link', title: 'Вставьте ссылку', text: 'Главная, лендинг или карточка товара. Регистрация занимает полминуты.' },
+  { img: 'step-scan', title: 'Проверка за несколько минут', text: 'Открываем страницу, замеряем скорость, проверяем безопасность. ИИ разбирает конверсию, UX и SEO.' },
+  { img: 'step-report', title: 'Отчёт и план', text: 'Проблемы по приоритетам, что сделать по каждой и PDF, который можно переслать.' }
 ]
 
 const plans = [
-  { title: '1 аудит', price: '999 ₽', per: '999 ₽ за аудит', text: 'Проверить одну страницу.' },
-  { title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за аудит', text: 'Несколько страниц или повторная проверка после правок.', pack: true, featured: true },
-  { title: '15 аудитов', price: '6 990 ₽', per: '466 ₽ за аудит', text: 'Для агентств и тех, кто ведёт много сайтов.', pack: true }
+  { title: '1 аудит', price: '999 ₽', per: '999 ₽ за проверку', text: 'Проверить одну страницу.' },
+  { title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за проверку', text: 'Несколько страниц или повторная проверка после правок. Кредиты не сгорают.' },
+  { title: '15 аудитов', price: '6 990 ₽', per: '466 ₽ за проверку', text: 'Для агентств и тех, кто ведёт много сайтов. Кредиты не сгорают.' }
 ]
 
 const faq = [
-  { q: 'Сколько длится аудит?', a: 'Обычно от 3 до 7 минут. Страницу можно закрыть: готовый отчёт появится в истории.' },
-  { q: 'Что если аудит не прошёл?', a: 'Кредит вернётся автоматически, а мы сами повторим попытку. Если сайт не открывается, причина будет видна в отчёте.' },
+  { q: 'Что если проверка не прошла?', a: 'Кредит вернётся автоматически, а мы сами повторим попытку. Если сайт не открылся, в отчёте будет указана причина.' },
+  { q: 'Сколько длится проверка?', a: 'Обычно от 3 до 7 минут. Страницу можно закрыть: готовый отчёт появится в истории.' },
   { q: 'Что именно проверяется?', a: 'Одна страница по ссылке: текст и структура, кнопки и формы, скорость по PageSpeed, базовая безопасность. ИИ оценивает конверсию, UX и SEO по этим данным.' },
-  { q: 'Чего ИИ-аудит не делает?', a: 'Не смотрит вашу аналитику, не проходит оплату и формы до конца, не проверяет весь сайт. Это первый взгляд, а не замена эксперту.' },
+  { q: 'Чего ИИ-аудит не делает?', a: 'Не смотрит вашу аналитику, не проходит оплату и формы до конца, не проверяет весь сайт. Это первый взгляд, он не заменяет эксперта.' },
   { q: 'Можно отдать отчёт клиенту?', a: 'Да, PDF можно переслать как есть.' },
   { q: 'Сгорают ли кредиты?', a: 'Нет, купленные кредиты остаются на балансе.' },
   { q: 'Как оплатить?', a: 'Через ЮKassa. Чек придёт на почту.' }
@@ -282,154 +203,149 @@ const faq = [
 </script>
 
 <style scoped>
-/* Шапка — тёмная, в тон первому экрану */
-.lp-header { position: sticky; top: 0; z-index: 30; background: #0b1020; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
-.header-row { display: flex; align-items: center; gap: 24px; height: 64px; }
-.logo { display: inline-flex; align-items: center; gap: 10px; font: 700 17px/1 var(--font-head); color: #f8fafc; text-decoration: none; letter-spacing: -0.01em; }
-.logo-mark { width: 30px; height: 30px; border-radius: 7px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; display: grid; place-items: center; }
-.header-nav { display: flex; gap: 28px; margin-left: auto; }
-.header-nav a { color: #cbd5e1; text-decoration: none; font-size: 15px; }
-.header-nav a:hover { color: #fff; }
-.header-actions { display: flex; gap: 10px; margin-left: 12px; }
-.btn-sm { height: 40px; padding: 0 16px; font-size: 15px; }
-.btn-outline-light { background: transparent; color: #f8fafc; border: 1px solid rgba(203, 213, 225, 0.35); }
-.btn-outline-light:hover { border-color: #e2e8f0; }
+/* ===== Сцена: первый экран ===== */
+.hero { position: relative; background: var(--night); color: var(--on-dark); overflow: hidden; display: flex; flex-direction: column; }
+/* Автоотступы во flex-колонке сжимают блок по содержимому — растягиваем контейнеры явно */
+.hero > .wrap { width: 100%; }
+.top { position: relative; z-index: 3; display: flex; align-items: center; gap: 32px; height: 76px; }
+.logo { font: 700 16px/1 var(--head); color: var(--white); text-decoration: none; letter-spacing: -0.01em; }
+.nav { display: flex; gap: 28px; margin-left: auto; }
+.nav a, .login { color: var(--on-dark-2); text-decoration: none; font-size: 16px; }
+.nav a:hover, .login:hover { color: var(--white); }
+.login { padding: 10px 18px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(185, 189, 227, 0.45); color: var(--white); }
 
-/* Первый экран */
-.hero { padding: clamp(48px, 7vw, 96px) 0 clamp(64px, 8vw, 112px); }
-.glow-hero { width: 760px; height: 760px; right: -120px; top: 50%; transform: translateY(-50%); }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
-.hero h1 { font-size: clamp(34px, 4.2vw, 54px); }
-.hl { position: relative; display: inline-block; white-space: nowrap; }
-.hl-line { position: absolute; left: -2%; bottom: -0.18em; width: 104%; height: 0.42em; overflow: visible; transform: scaleX(0); transform-origin: left center; animation: draw 0.9s cubic-bezier(.6, 0, .3, 1) 0.4s forwards; }
-.hl-line path { fill: none; stroke: url(#hl-grad); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-@keyframes draw { to { transform: scaleX(1); } }
-.lead { font-size: 19px; color: var(--d-ink-2); margin: 22px 0 30px; max-width: 540px; }
-.hero-visual { perspective: 1600px; }
-.tilt { transform: rotateY(-9deg) rotateX(4deg); transform-origin: 60% 50%; transition: transform .6s cubic-bezier(.2, .7, .2, 1); }
-.hero-visual:hover .tilt { transform: rotateY(-3deg) rotateX(1deg); }
+.hero-media { position: relative; }
+.hero-layer, .hero-layer picture, .hero-layer img { display: block; width: 100%; height: 100%; }
+.hero-layer img { object-fit: cover; object-position: 70% 50%; }
+.glints { position: absolute; inset: 0; pointer-events: none; }
 
-/* Пример отчёта и PDF */
-.pdf { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 28px; align-items: center; margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--line); }
-.pdf-pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.page { aspect-ratio: 210 / 297; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 10px 8px; display: flex; flex-direction: column; gap: 5px; overflow: hidden; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06); }
-.pg-brand { font-size: 6px; color: var(--accent); font-weight: 700; }
-.pg-title { font: 700 11px/1.1 var(--font-head); margin-top: 18px; }
-.pg-domain { font-size: 7px; color: var(--ink-2); }
-.pg-date { font-size: 6px; color: var(--muted); }
-.pg-ring { margin-top: auto; align-self: center; transform: scale(0.75); transform-origin: bottom center; }
-.pg-ring :deep(.ring-value) { font-size: 16px; }
-.pg-ring :deep(.ring-max) { display: none; }
-.pg-h { font: 600 8px/1.2 var(--font-head); margin-bottom: 4px; }
-.pg-item { padding-left: 4px; display: grid; gap: 2px; margin-bottom: 4px; }
-.pg-week { display: grid; gap: 2px; margin-bottom: 6px; }
-.pg-week-n { font-size: 6px; color: var(--muted); }
-.pg-line { height: 3px; border-radius: 2px; background: var(--line); }
-.w80 { width: 80%; } .w70 { width: 70%; } .w60 { width: 60%; } .w50 { width: 50%; }
-.pdf-caption { display: flex; align-items: center; gap: 8px; font: 600 18px/1.3 var(--font-head); margin-bottom: 6px; }
-.small { font-size: 13px; }
+.hero-text { position: relative; z-index: 2; padding-top: 28px; padding-bottom: 40px; }
+.hero h1 { font-size: clamp(36px, 4.6vw, 64px); line-height: 1.02; font-weight: 700; letter-spacing: -0.035em; max-width: 11.5ch; color: var(--white); }
+.hero .lead { color: var(--on-dark-2); max-width: 27em; margin: 26px 0 34px; }
 
-/* Карточки с иконками */
-.features { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.features li, .audience li { padding: 26px 24px; }
-.icon-box { width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
-.features h3, .audience h3 { margin: 16px 0 6px; }
-.features p, .audience p, .steps p { color: var(--ink-2); font-size: 15px; }
-.audience { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+/* Десктоп: картинка во всю ширину за текстом */
+@media (min-width: 768px) {
+  .hero { min-height: max(680px, 100svh); }
+  .hero-media { position: absolute; inset: 0; z-index: 0; }
+  .glints {
+    background:
+      radial-gradient(180px 180px at 64% 32%, rgba(255, 255, 255, 0.16), transparent 70%),
+      radial-gradient(260px 160px at 78% 78%, rgba(255, 90, 60, 0.10), transparent 70%);
+  }
+  .hero::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(11, 13, 26, 0.9) 0%, rgba(11, 13, 26, 0.55) 34%, transparent 56%); }
+  .hero-text { margin-top: auto; margin-bottom: auto; padding-top: 0; padding-bottom: 96px; }
+}
+/* Телефон: текст, затем статичная картинка 4:5 */
+@media (max-width: 767px) {
+  .top { height: 64px; }
+  .nav { display: none; }
+  .login { margin-left: auto; }
+  .hero-media { order: 3; aspect-ratio: 4 / 5; }
+  .hero-text { order: 2; padding-top: 16px; padding-bottom: 28px; }
+  .hero .lead { font-size: 17px; margin: 18px 0 24px; }
+}
 
-/* Шаги в кругах, соединены линией, которая прорисовывается при появлении */
+/* ===== «Что в отчёте» ===== */
+.report { position: relative; background: radial-gradient(120% 90% at 70% 0%, #1b1d7a 0%, var(--night) 62%); color: var(--on-dark); padding: clamp(64px, 9vw, 120px) 0; }
+.report-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: end; margin-bottom: 48px; }
+.report-head p { color: var(--on-dark-2); max-width: 30em; }
+.report-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 40px; }
+.report-grid li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: center; }
+.obj img { width: 112px; height: 112px; object-fit: contain; display: block; }
+.report-grid h3 { color: var(--white); margin-bottom: 6px; }
+.report-grid p { color: var(--on-dark-2); font-size: 16px; }
+
+/* Режим сцены (десктоп, включает scrollScene.js): блок лежит поверх первого экрана и открывается кругом */
+.stage.zoom .stage-inner { position: relative; height: 100svh; overflow: hidden; }
+.stage.zoom .hero { height: 100%; min-height: 0; }
+.stage.zoom .report { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; padding: 0; will-change: clip-path; }
+.stage.zoom .report-inner { width: 100%; transform-origin: 70% 50%; }
+.stage.zoom .report-head { margin-bottom: 36px; }
+
+@media (max-width: 1023px) {
+  .report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-head { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 640px) {
+  .report-grid { grid-template-columns: 1fr; gap: 26px; }
+  .report-grid li { grid-template-columns: 88px minmax(0, 1fr); }
+  .obj img { width: 88px; height: 88px; }
+}
+
+/* ===== Как проходит проверка ===== */
+.steps-sec { background: var(--mist); padding: clamp(64px, 9vw, 120px) 0; }
+.steps-sec h2 { margin-bottom: 48px; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; position: relative; }
-.steps.reveal { opacity: 1; transform: none; }
-.steps::before { content: ''; position: absolute; top: 28px; left: 28px; right: calc(33.333% - 28px); height: 2px; background: linear-gradient(90deg, #4f46e5, #7c3aed); transform: scaleX(0); transform-origin: left; transition: transform 1.2s cubic-bezier(.6, 0, .3, 1) .2s; }
-.steps.is-in::before { transform: scaleX(1); }
-.steps li { position: relative; opacity: 0; transform: translateY(14px); transition: opacity .5s, transform .5s; transition-delay: calc(var(--i) * 0.35s); }
-.steps.is-in li { opacity: 1; transform: none; }
-.step-circle { position: relative; z-index: 1; width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 2px solid #c7d2fe; color: var(--accent); display: grid; place-items: center; }
-.step-n { display: block; margin-top: 16px; font-size: 13px; color: var(--muted); }
-.steps h3 { margin: 4px 0 6px; }
+.steps::before { content: ''; position: absolute; top: 90px; left: 12%; right: 12%; height: 1.5px; background: linear-gradient(90deg, transparent, var(--ultra) 15%, var(--ultra) 85%, transparent); opacity: 0.35; }
+.steps li { position: relative; }
+.step-obj img { width: 180px; height: 180px; object-fit: contain; display: block; position: relative; }
+.step-n { display: block; font: 700 15px/1 var(--head); color: var(--ultra); margin: 18px 0 10px; }
+.steps h3 { margin-bottom: 8px; }
+.steps p { color: var(--ink-2); font-size: 16px; max-width: 30ch; }
+@media (max-width: 860px) {
+  .steps { grid-template-columns: 1fr; gap: 28px; }
+  .steps::before { display: none; }
+  .steps li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 0 20px; align-items: start; }
+  .step-obj { grid-row: span 3; }
+  .step-obj img { width: 120px; height: 120px; }
+  .step-n { margin-top: 8px; }
+}
 
-/* Сравнение */
-.compare-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
-.lead-sm { font-size: 18px; color: var(--ink-2); margin-top: 16px; }
-.caveat { margin-top: 16px; padding-left: 14px; border-left: 3px solid var(--accent); color: var(--ink); }
-.compare { padding: 8px 22px 18px; }
-.cmp-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--ink-2); align-items: baseline; }
-.cmp-row strong { color: var(--ink); font-weight: 600; }
-.cmp-head { font-size: 13px; color: var(--muted); font-weight: 600; }
-.big { font: 600 20px/1.2 var(--font-head); color: var(--ink); font-variant-numeric: tabular-nums; }
-.accent { color: var(--accent-ink); }
-.nw { white-space: nowrap; }
-.cmp-src { margin-top: 12px; }
-.cmp-src ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); columns: 2; column-gap: 20px; }
-.cmp-src li { break-inside: avoid; margin-bottom: 2px; }
+/* ===== Цены ===== */
+.pricing-sec { padding: clamp(64px, 9vw, 120px) 0; }
+.sec-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: end; margin-bottom: 40px; }
+.sec-head p { color: var(--ink-2); }
+.plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 28px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.plans li { padding: 36px 32px; display: flex; flex-direction: column; }
+.plans li + li { border-left: 1.5px solid var(--line); }
+.price { font: 700 clamp(36px, 4vw, 52px)/1 var(--head); letter-spacing: -0.03em; margin-top: 18px; }
+.per { color: var(--ultra); font-weight: 600; font-size: 15px; margin-top: 10px; }
+.plan-text { color: var(--ink-2); font-size: 16px; margin: 16px 0 28px; }
+.plans .btn { margin-top: auto; align-self: flex-start; }
+@media (max-width: 860px) {
+  .sec-head { grid-template-columns: 1fr; gap: 12px; }
+  .plans { grid-template-columns: 1fr; }
+  .plans li + li { border-left: 0; border-top: 1.5px solid var(--line); }
+}
 
-/* Тарифы */
-.plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-.plan { position: relative; padding: 28px 24px; display: flex; flex-direction: column; }
-.plan.featured { border: 2px solid var(--accent); background: linear-gradient(180deg, #eef2ff 0%, #ffffff 55%); }
-.plan-badge { position: absolute; top: -12px; left: 24px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; font-size: 12px; font-weight: 600; }
-.price { font: 700 36px/1.1 var(--font-head); letter-spacing: -0.02em; margin-top: 14px; }
-.per { color: var(--muted); font-size: 14px; margin-top: 4px; }
-.plan-text { color: var(--ink-2); margin-top: 16px; font-size: 15px; }
-.plan-list { list-style: none; margin: 16px 0 24px; padding: 0; display: grid; gap: 8px; font-size: 15px; }
-.plan-list li { display: flex; align-items: center; gap: 8px; }
-.plan-list svg { color: #047857; flex: none; }
-.plan-btn { margin-top: auto; }
-
-/* Вопросы: плавное раскрытие */
-.faq-grid { display: grid; grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.4fr); gap: 40px; align-items: start; }
-.faq { border-top: 1px solid var(--line); }
-.faq-item { border-bottom: 1px solid var(--line); }
-.faq-h { margin: 0; font-size: inherit; letter-spacing: 0; }
-.faq-h button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; background: none; border: 0; cursor: pointer; text-align: left; font: 600 17px/1.4 var(--font-text); color: var(--ink); }
-.chev { color: var(--muted); transition: transform .3s; flex: none; }
-.faq-item.open .chev { transform: rotate(180deg); }
+/* ===== Вопросы ===== */
+.faq-sec { background: var(--mist); padding: clamp(64px, 9vw, 120px) 0; }
+.faq-grid { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 40px; align-items: start; }
+.faq { border-top: 1.5px solid var(--line); }
+.faq-item { border-bottom: 1.5px solid var(--line); }
+.faq-item h3 { font: 600 18px/1.4 var(--text); letter-spacing: 0; }
+.faq-item button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 0; background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: var(--ink); }
+.plus { position: relative; width: 18px; height: 18px; flex: none; }
+.plus::before, .plus::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--ultra); transition: transform .25s; }
+.plus::after { transform: rotate(90deg); }
+.open .plus::after { transform: rotate(0deg); }
 .faq-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
-.faq-item.open .faq-panel { grid-template-rows: 1fr; }
-.faq-inner { overflow: hidden; }
-.faq-inner p { padding: 0 0 18px; color: var(--ink-2); max-width: 640px; }
+.open .faq-panel { grid-template-rows: 1fr; }
+.faq-panel > div { overflow: hidden; }
+.faq-panel p { padding-bottom: 22px; color: var(--ink-2); max-width: 60ch; }
+@media (max-width: 860px) { .faq-grid { grid-template-columns: 1fr; gap: 20px; } }
 
-/* Финальный призыв */
-.final { padding: clamp(64px, 9vw, 112px) 0; }
-.glow-final { width: 900px; height: 520px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.final-inner { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.final .lead-sm { color: var(--d-ink-2); margin-bottom: 26px; }
-.final-inner :deep(.url-form) { text-align: left; }
+/* ===== Финал ===== */
+.final { position: relative; background: var(--night); color: var(--on-dark); overflow: hidden; padding: clamp(80px, 11vw, 150px) 0; }
+.final-media { position: absolute; inset: 0 0 0 auto; width: 62%; }
+.final-media img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; display: block; }
+.final::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--night) 36%, rgba(11, 13, 26, 0.6) 55%, transparent 80%); }
+.final-inner { position: relative; z-index: 1; }
+.final h2 { font-size: clamp(32px, 4.4vw, 60px); line-height: 1.05; letter-spacing: -0.03em; max-width: 12ch; color: var(--white); }
+.final .lead { color: var(--on-dark-2); margin: 20px 0 30px; }
+@media (max-width: 767px) {
+  .final { padding-top: 0; }
+  .final-media { position: relative; width: 100%; aspect-ratio: 16 / 9; display: block; margin-bottom: 8px; }
+  .final::after { background: linear-gradient(180deg, transparent 0%, transparent 30%, var(--night) 52%); }
+}
 
-.lp-footer { border-top: 1px solid var(--line); background: var(--bg-alt); padding: 28px 0; font-size: 14px; color: var(--muted); }
-.footer-row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.footer-row nav { display: flex; gap: 20px; flex-wrap: wrap; }
-.footer-row a { color: var(--ink-2); text-decoration: none; }
-.footer-row a:hover { color: var(--ink); text-decoration: underline; }
+/* ===== Подвал ===== */
+.foot { padding: 28px 0; font-size: 15px; color: var(--muted); }
+.foot-row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.foot nav { display: flex; gap: 22px; flex-wrap: wrap; }
+.foot a { color: var(--ink-2); text-decoration: none; }
+.foot a:hover { color: var(--ink); text-decoration: underline; }
 
-@media (max-width: 980px) {
-  .hero-grid, .compare-grid, .faq-grid { grid-template-columns: 1fr; }
-  .tilt, .hero-visual:hover .tilt { transform: none; }
-  .glow-hero { width: 520px; height: 520px; right: -160px; top: 72%; }
-  .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pdf { grid-template-columns: 1fr; }
-  .pdf-pages { max-width: 360px; }
-}
-@media (max-width: 720px) {
-  .header-nav, .hide-sm { display: none; }
-  .header-actions { margin-left: auto; }
-  .audience, .plans, .features { grid-template-columns: 1fr; }
-  .plans { gap: 24px; }
-  .steps { grid-template-columns: 1fr; gap: 28px; padding-left: 0; }
-  .steps::before { top: 28px; bottom: 28px; left: 27px; right: auto; width: 2px; height: auto; transform: scaleY(0); transform-origin: top; background: linear-gradient(180deg, #4f46e5, #7c3aed); }
-  .steps.is-in::before { transform: scaleY(1); }
-  .steps li { padding-left: 76px; min-height: 56px; }
-  .step-circle { position: absolute; left: 0; top: 0; }
-  .step-n { margin-top: 0; }
-  .cmp-row { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; font-size: 14px; }
-  .big { font-size: 17px; }
-  .cmp-src ul { columns: 1; }
-  .lead { font-size: 17px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hl-line { transform: none; }
-  .steps::before { transform: none; }
-  .steps li { opacity: 1; transform: none; }
-  .tilt, .hero-visual:hover .tilt { transition: none; }
-}
+/* Секции ниже первого экрана не раскладываются, пока до них не дошла прокрутка */
+.steps-sec, .pricing-sec, .faq-sec, .final { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 </style>
