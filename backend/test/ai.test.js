@@ -13,7 +13,8 @@ function withEnv(env, fn) {
   }
 }
 
-const validReport = JSON.stringify({ score: 70, executive_summary: { overall_assessment: 'ок', top_5_critical_issues: [] } })
+const { sampleRaw } = require('./sampleReport')
+const validReport = JSON.stringify(sampleRaw())
 
 // Поддельный клиент OpenAI: отвечает по очереди заданными результатами и запоминает запросы
 function fakeClient(answers) {
@@ -57,6 +58,9 @@ test('вызов модели: параметр reasoning передан, сто
   const res = await generateReport(cfg, [], client)
   assert.equal(client.calls.length, 1)
   assert.deepEqual(client.calls[0].reasoning, { effort: 'low' })
+  // Строгий JSON: схема уходит в response_format
+  assert.equal(client.calls[0].response_format.type, 'json_schema')
+  assert.equal(client.calls[0].response_format.json_schema.strict, true)
   assert.equal(res.usage.costRub, 0.5)
 })
 

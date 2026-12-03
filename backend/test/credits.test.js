@@ -38,15 +38,15 @@ test.beforeEach(async () => {
 
 let seq = 0
 const makeUser = (credits, freeCreditsLeft = 0) => User.create({ email: `u${++seq}@test.local`, credits, freeCreditsLeft })
-const report = { score: 70, summary: 'ok', security_audit: { summary: { overallScore: 99 } } }
+const { sampleRaw } = require('./sampleReport')
 
 // Подмены по умолчанию: всё успешно, паузы мгновенные и записываются
 let calls
 function stubDeps({ ai = [], crawl = [] } = {}) {
-  calls = { ai: [], crawl: 0, sleeps: [] }
+  calls = { ai: [], crawl: 0, sleeps: [], messages: [] }
   Object.assign(runner.deps, {
     assertSafeUrl: async () => {},
-    getPageSpeedMetrics: async () => ({ performance: 80 }),
+    getPageSpeedMetrics: async (url, strategy) => ({ performance: strategy === 'mobile' ? 40 : 80 }),
     runSecurityAudit: async () => ({ summary: { overallScore: 63 } }),
     buildMessages: () => [{ role: 'user', content: 'x' }],
     sleep: async ms => { calls.sleeps.push(ms) },
@@ -55,16 +55,17 @@ function stubDeps({ ai = [], crawl = [] } = {}) {
       if (r instanceof Error) throw r
       return { textData: {} }
     },
-    generateReport: async (cfg, messages, client, signal) => {
+    generateReport: async (cfg, messages, client, signal, validate) => {
       calls.ai.push(cfg.model)
+      calls.messages.push(messages)
       const r = ai[calls.ai.length - 1]
       if (r instanceof Error) throw r
-      if (typeof r === 'function') return r(signal)
-      return { report: structuredClone(report), usage: { role: cfg.role, model: cfg.model } }
+      // Ответ модели с «выдуманным» блоком безопасности — он не должен попасть в отчёт
+      return { report: validate({ ...sampleRaw(), security_audit: { summary: { overallScore: 99 } } }), usage: { role: cfg.role, model: cfg.model } }
     }
   })
 }
-const coded = (code, msg = code) => Object.assign(new Error(msg), { code, usage: { model: '?' } })
+const coded = (code, msg = code, extra = {}) => Object.assign(new Error(msg), { code, usage: { model: '?' } }, extra)
 
 // ===== Списание =====
 
@@ -301,4 +302,34 @@ test('«Повторить» у failed-аудита: новый запуск с�
   } finally {
     server.close()
   }
+})
+
+// ===== Новый формат отчёта =====
+
+test('отчёт сохраняется в формате страницы и PDF; скорость — из PageSpeed, общая оценка — по весам', async () => {
+  const { audit } = await newAudit()
+  await runner.runAuditJob(audit._id)
+  const a = await Audit.findById(audit._id)
+  const r = a.fullReport
+  assert.equal(r.schemaVersion, 2)
+  assert.equal(r.scores.speed, 80) // замер PageSpeed (десктоп), а не 12 из ответа модели
+  assert.equal(r.scores.conversion, 60)
+  // (60*.35 + 70*.25 + 80*.2 + 80*.15) / .95 = 66.5 / .95 = 70
+  assert.equal(a.score, 70)
+  assert.equal(r.executive_summary.top_5_critical_issues.length, 5)
+  assert.equal(r.executive_summary.top_5_critical_issues[0].priority, 'Срочно')
+  assert.equal(r.executive_summary.top_5_critical_issues[0].evidence, 'firstScreen.hasCta = false')
+  assert.equal(r.seo_audit.score, 80)
+  assert.equal(r.forecast.isEstimate, true)
+  assert.equal(a.metricsMobile.performance, 40)
+})
+
+test('цифры без источника: повтор с припиской «убери цифры», это одна из трёх попыток', async () => {
+  stubDeps({ ai: [coded('ai_invalid', 'stats', { retryHint: 'no_stats' })] })
+  const { audit } = await newAudit()
+  await runner.runAuditJob(audit._id)
+  assert.equal(calls.ai.length, 2)
+  assert.equal(calls.messages[0].length, 1)
+  assert.match(calls.messages[1].at(-1).content, /Убери цифры без источника/)
+  assert.equal((await Audit.findById(audit._id)).status, 'done')
 })

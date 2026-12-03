@@ -12,6 +12,8 @@ const { captureAndExtract } = require('./crawlerService')
 const { getPageSpeedMetrics } = require('./metricsService')
 const { generateReport, buildMessages } = require('./aiService')
 const { runSecurityAudit } = require('./securityService')
+const { NO_STATS_HINT } = require('./auditPrompt')
+const { validateAuditJson, toStoredReport } = require('../utils/reportCheck')
 const { failAndRefund } = require('./credits')
 const { attemptPlan, MAX_AI_CALLS, RETRY_PAUSES_MS } = require('../config/ai')
 const { assertSafeUrl } = require('../utils/urlGuard')
@@ -83,9 +85,11 @@ async function executeAudit(audit, signal) {
   }
 
   // Сайт, метрики и безопасность собираем параллельно
-  const [crawl, metrics, security] = await Promise.all([
+  // PageSpeed: десктоп (показывается в отчёте) и телефон (уходит в промпт)
+  const [crawl, metrics, metricsMobile, security] = await Promise.all([
     crawlWithRetry(url, signal),
-    deps.getPageSpeedMetrics(url),
+    deps.getPageSpeedMetrics(url, 'desktop'),
+    deps.getPageSpeedMetrics(url, 'mobile'),
     deps.runSecurityAudit(url, language).catch(e => {
       logger.warn('Проверка безопасности не удалась:', e.message)
       return null
@@ -99,20 +103,25 @@ async function executeAudit(audit, signal) {
     err.code = 'ai_failed'
     throw err
   }
-  const messages = deps.buildMessages(url, crawl.textData, metrics, language)
+  const messages = deps.buildMessages(url, crawl.textData, { desktop: metrics, mobile: metricsMobile }, language)
+  // Оценка скорости в отчёте — только из замера PageSpeed (та же, что показывается в блоке «Скорость»)
+  const validate = raw => validateAuditJson(raw, { speedScore: metrics?.performance ?? null })
   let lastError
   // Попытки, сделанные до перезапуска сервера, уже записаны в базе и засчитываются
   for (let i = audit.aiAttempts.length; i < MAX_AI_CALLS; i++) {
     const cfg = plan[i]
     if (i > 0) await deps.sleep(RETRY_PAUSES_MS[i], signal)
     try {
-      const { report, usage } = await deps.generateReport(cfg, messages, undefined, signal)
+      // Прошлый ответ отклонён за цифры без источника — повтор с припиской
+      const msgs = lastError?.retryHint === 'no_stats' ? [...messages, { role: 'user', content: NO_STATS_HINT }] : messages
+      const { report: checked, usage } = await deps.generateReport(cfg, msgs, undefined, signal, validate)
+      const report = toStoredReport(checked, language)
       if (security) report.security_audit = security
       else delete report.security_audit // оценку безопасности даёт только серверная проверка
       const updated = await Audit.findOneAndUpdate(
         { _id: audit._id, status: 'processing' },
         {
-          $set: { status: 'done', score: report.score, metrics, fullReport: report, model: cfg.model, finishedAt: new Date() },
+          $set: { status: 'done', score: report.score, metrics, metricsMobile, fullReport: report, model: cfg.model, finishedAt: new Date() },
           $push: { aiAttempts: { ...usage, ok: true } }
         },
         { new: true }

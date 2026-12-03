@@ -51,7 +51,7 @@ async function getCrUXMetrics(url, apiKey) {
   return { ttfb: null, inp: null }
 }
 
-async function getPageSpeedMetrics(url) {
+async function getPageSpeedMetrics(url, strategy = 'desktop') {
   const apiKey = process.env.GOOGLE_PAGESPEED_API_KEY
   if (!apiKey) {
     logger.warn('GOOGLE_PAGESPEED_API_KEY не задан — метрики PageSpeed недоступны')
@@ -59,7 +59,7 @@ async function getPageSpeedMetrics(url) {
   }
 
   try {
-    const params = new URLSearchParams({ url, key: apiKey, strategy: 'desktop' })
+    const params = new URLSearchParams({ url, key: apiKey, strategy: strategy === 'mobile' ? 'mobile' : 'desktop' })
     for (const c of ['performance', 'accessibility', 'best-practices', 'seo']) params.append('category', c)
 
     const { data } = await axios.get(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {

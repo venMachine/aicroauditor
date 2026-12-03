@@ -49,6 +49,9 @@ const AuditSchema = new mongoose.Schema({
     fcp: { type: String, default: null }
   },
 
+  // PageSpeed для телефона (уходит в промпт; в отчёте пока показывается десктоп из metrics)
+  metricsMobile: { type: mongoose.Schema.Types.Mixed, default: null },
+
   fullReport: { type: mongoose.Schema.Types.Mixed, default: {} },
 
   createdAt: { type: Date, default: Date.now }

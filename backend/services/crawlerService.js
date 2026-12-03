@@ -2,6 +2,7 @@ const puppeteer = require('puppeteer')
 const { assertSafeUrl } = require('../utils/urlGuard')
 const { createLimiter } = require('../utils/limiter')
 const { intEnv } = require('../config/env')
+const { extractFacts } = require('./pageFacts')
 
 // Не больше N браузеров одновременно — иначе сервер падает по памяти
 const limit = createLimiter(intEnv('CRAWLER_CONCURRENCY', 2))
@@ -31,8 +32,18 @@ async function crawl(url) {
 
   try {
     const page = await browser.newPage()
-    await page.setViewport({ width: 1920, height: 1080 })
+    // Первый экран считается по типичному ноутбуку
+    await page.setViewport({ width: 1440, height: 900 })
     page.setDefaultTimeout(30000)
+
+    let heaviest = null
+    page.on('response', response => {
+      try {
+        if (response.request().resourceType() !== 'image') return
+        const bytes = Number(response.headers()['content-length'])
+        if (Number.isFinite(bytes) && (!heaviest || bytes > heaviest.bytes)) heaviest = { url: response.url(), bytes }
+      } catch { /* ответ без заголовков */ }
+    })
 
     // Каждый запрос страницы (включая редиректы) проверяем на SSRF
     await page.setRequestInterception(true)
@@ -50,7 +61,10 @@ async function crawl(url) {
 
     let response
     try {
-      response = await page.goto(url, { waitUntil: 'networkidle2', timeout: 45000 })
+      // Ждём DOM, затем до 15 с — затишья в сети. На сайтах с постоянными запросами (счётчики, чаты)
+      // затишья может не быть совсем: тогда берём то, что успело загрузиться, а не падаем по таймауту.
+      response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 })
+      await page.waitForNetworkIdle({ idleTime: 800, timeout: 15000 }).catch(() => {})
     } catch (error) {
       if (UNREACHABLE_NET.test(error.message)) throw codedError('site_unreachable', 'Сайт недоступен: ' + error.message)
       throw codedError('crawler_failed', 'Страница не загрузилась: ' + error.message)
@@ -58,28 +72,9 @@ async function crawl(url) {
     if (!response) throw codedError('crawler_failed', 'Пустой ответ сайта')
     if (response.status() >= 400) throw codedError('site_unreachable', `Сайт ответил кодом ${response.status()}`)
 
-    const pageData = await page.evaluate(() => {
-      const text = el => (el.innerText || '').trim()
-      const headlines = Array.from(document.querySelectorAll('h1, h2, h3')).map(text).filter(Boolean).slice(0, 30)
-      const buttons = Array.from(document.querySelectorAll('button, a.button, .btn, [role="button"], input[type="submit"]'))
-        .map(el => text(el) || el.value || '').filter(Boolean).slice(0, 30)
-      const paragraphs = Array.from(document.querySelectorAll('p')).map(text).filter(Boolean).slice(0, 15)
-      const metaTags = {
-        title: document.title || null,
-        description: document.querySelector('meta[name="description"]')?.getAttribute('content') || null,
-        robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || null
-      }
-      const images = Array.from(document.querySelectorAll('img')).slice(0, 20).map(img => ({
-        src: img.getAttribute('src') || null,
-        alt: img.getAttribute('alt'),
-        loading: img.getAttribute('loading') || null
-      }))
-      const links = Array.from(document.querySelectorAll('a')).slice(0, 30).map(a => ({
-        href: a.getAttribute('href') || null,
-        text: text(a).slice(0, 50)
-      }))
-      return { headlines, buttons, paragraphs, metaTags, images, links }
-    })
+    const pageData = await page.evaluate(extractFacts)
+    // Самая тяжёлая картинка — по ответам сети (размер файла недоступен из скрипта страницы)
+    if (pageData.images) pageData.images.heaviest = heaviest ? { url: heaviest.url.slice(0, 150), kb: Math.round(heaviest.bytes / 1024) } : null
 
     return { textData: pageData }
   } finally {
