@@ -7,7 +7,7 @@
 ## Стек
 
 - **backend/**: Node 20+ (локально 22), Express 4, MongoDB (mongoose 8), passport (Google OAuth, без сессий), JWT, Puppeteer 22, axios, pdfkit (шрифт DejaVu из `dejavu-fonts-ttf`), helmet, express-rate-limit, SDK `openai` (обращается к AITunnel, OpenAI-совместимому API).
-- **frontend/**: Vue 3 (`<script setup>`), Vite 5, Pinia, vue-router 4, vue-i18n 9 (ru/en), axios, SCSS. GA4 подключён в `index.html`.
+- **frontend/**: Vue 3 (`<script setup>`), Vite 5, Pinia, vue-router 4, vue-i18n 9 (ru/en), axios, SCSS. GA4 подключён в `index.html`. Главная и отчёт: шрифты Unbounded и Golos Text (локально, @fontsource), GSAP + Lenis только на главной и только на десктопе (динамический импорт).
 - **Оплата:** ЮKassa (redirect + HTTP-уведомления). Lemon Squeezy удалён.
 
 ## Локальный запуск
@@ -40,7 +40,7 @@ backend/
   middleware/auth.js      проверка JWT (Bearer)
   models/                 User, Audit (status: processing|done|failed), Payment
   routes/auth.js          register / login / google / profile
-  routes/audit.js         run (202, фоновый запуск), список, один аудит, удаление, PDF
+  routes/audit.js         run (202, фоновый запуск), список, один аудит, удаление, PDF, ссылка «Поделиться» (share/shared)
   routes/payment.js       create, webhook/yookassa, history
   routes/webhook.js       старый адрес /webhook/yookassa → тот же обработчик
   services/auditRunner.js фоновое выполнение, возврат кредита при ошибке, восстановление зависших
@@ -50,21 +50,26 @@ backend/
   services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
   services/paymentService.js  обработка уведомлений ЮKassa (перепроверка через API, идемпотентно)
   services/yookassaService.js createPayment / getPayment
-  services/pdfService.js  PDF-отчёт
+  services/pdfService.js  PDF-отчёт: тёмная обложка, иконки и обложка из backend/assets/pdf
   services/signupBonus.js бесплатные кредиты при регистрации с лимитом по IP
   utils/                  urlGuard (SSRF), safeHttp, limiter, aiJson, logger, email
   test/                   node:test
 frontend/src/
   api.js                  axios: токен, перехват 401, коды ошибок → тексты, скачивание PDF
   store.js                Pinia: token, user, audits
-  router.js               маршруты, защита meta.auth, 404
-  views/                  Home, Login, Register, AuthCallback, Dashboard, AuditResult, Pricing, юр. страницы, NotFound
-  components/             блоки главной (Hero, Features, Cta, AuditDemo), Navbar, Footer
+  routes.js / router.js   маршруты (routes.js общий для браузера и SSR), защита meta.auth, meta.bare — страница без старых шапки/подвала, 404
+  entry-server.js         серверный рендер для пререндера главной
+  views/                  NewHome (главная «/»), Login, Register, AuthCallback, Dashboard, AuditResult (отчёт /audit/:id и публичный /r/:token), Pricing, юр. страницы, NotFound
+  components/landing/     ai.css (токены), fonts.css (шрифты), UrlForm, FindingsMarquee, scrollScene.js (сцена лупы)
+  components/             Navbar, Footer (старые страницы)
+frontend/scripts/prerender.mjs  после vite build рендерит «/» в dist/home.html и добавляет предзагрузку шрифтов
+frontend/public/landing/ai/     ИИ-визуалы (AVIF/WebP); исходники PNG вне репозитория: ../ai-cro-auditor-design-src/
   locales/ru.json, en.json  ключи в обоих файлах должны совпадать
 deploy/
   deploy.sh               выкладка на сервере (git pull → npm ci → тесты → build → pm2 reload → health)
   ecosystem.config.js     pm2, один экземпляр (fork)
   nginx.example.conf      пример, на сервере не применён
+  nginx-home.conf         фрагмент location = / → home.html (пререндер главной), с порядком применения; не применён
 ```
 
 ## Как работает аудит
@@ -109,7 +114,7 @@ deploy/
 Сервер — VPS: nginx отдаёт `frontend/dist` и проксирует `/api` и `/webhook` на бэкенд `:5000`, бэкенд работает под pm2. Точные пути и имя процесса на сервере в репозитории не зафиксированы. Перед первой выкладкой через `deploy.sh` нужно сверить их с сервером.
 
 1. Локально: `cd backend && npm test`, `cd frontend && npm run build`, затем закоммитить и запушить.
-2. На сервере из корня репозитория: `bash deploy/deploy.sh`. Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
+2. На сервере из корня репозитория: `bash deploy/deploy.sh`. Сборка фронтенда сама делает пререндер главной (`dist/home.html`). Чтобы nginx отдавал его на «/», нужен фрагмент `deploy/nginx-home.conf` (применяется только по команде Ильи; без него «/» рисуется скриптом из index.html). Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
 3. Откат: `git checkout <предыдущий коммит> && bash deploy/deploy.sh`. Скрипт печатает этот коммит в начале.
 
 Puppeteer на Linux требует системные библиотеки Chromium и запускается с `--no-sandbox`.
@@ -126,6 +131,14 @@ Puppeteer на Linux требует системные библиотеки Chro
 - Без команды Ильи не выкладывать, не менять nginx и `.env` на сервере, не запускать миграции данных.
 - Тексты для пользователей: без рекламного тона и без выдуманных цифр, отзывов и кейсов.
 - Добавляя ключ в `locales/ru.json`, добавляйте его и в `en.json`.
+
+## Главная, отчёт и визуалы
+
+- Главная `/` — `views/NewHome.vue`. На десктопе при прокрутке лупа приближается и сквозь стекло открывается «Что в отчёте» (`scrollScene.js`, координаты линзы на картинке в начале файла). На телефоне и при `prefers-reduced-motion` сцены, Lenis и GSAP нет.
+- CLS: запасные шрифты с метриками Unbounded/Golos (ai.css), `font-display: optional` на главной, `swap` (алиасы «… Swap») на отчёте и ценах, предзагрузка кириллических файлов во всех страницах.
+- Отчёт: обложка, оглавление, карточки проблем с приоритетами «Срочно / Важно / Совет». «Поделиться» создаёт `Audit.shareToken`, публичная страница `/r/:token` без входа, ссылку можно отозвать.
+- ИИ-визуалы сгенерированы 03.12.2026 через AITunnel (gpt-image-2.6-sunburst, вариант 1 — первый экран, вариант 5 — финал), 181,52 ₽. Исходники и промпты: `../ai-cro-auditor-design-src/2026-12-03-ai-visuals`.
+- Пример отчёта на главной не показываем, пока не будет свежего аудита aicroauditor.com (решение Ильи).
 
 ## Известные ограничения
 
