@@ -78,7 +78,6 @@
       </div>
     </div>
   </div>
-  <AuditDemo />
 </template>
 
 <script setup>
@@ -87,7 +86,6 @@ import axios from 'axios'
 import { useStore } from '../store'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import AuditDemo from '@/components/AuditDemo.vue'
 import { apiErrorMessage, downloadAuditPdf } from '../api'
 
 const { t, locale } = useI18n()
@@ -399,126 +397,6 @@ onUnmounted(() => {
   }
 }
 
-// ===== ГЛОБАЛЬНЫЙ ОВЕРЛЕЙ =====
-.global-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: fadeIn 0.3s ease;
-}
-
-.overlay-content {
-  background: white;
-  padding: 48px 56px;
-  border-radius: 20px;
-  max-width: 500px;
-  width: 90%;
-  text-align: center;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
-  animation: slideUp 0.4s ease;
-}
-
-.overlay-spinner {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 20px;
-  border: 4px solid #e9ecef;
-  border-top-color: #6c5ce7;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-.overlay-title {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin-bottom: 8px;
-}
-
-.overlay-desc {
-  font-size: 0.95rem;
-  color: #636e72;
-  margin-bottom: 4px;
-}
-
-.overlay-progress {
-  font-size: 0.85rem;
-  color: #b2bec3;
-  margin-bottom: 24px;
-}
-
-.overlay-steps {
-  text-align: left;
-  padding: 0 8px;
-}
-
-.step-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid #f0f2f8;
-  
-  &:last-child {
-    border-bottom: none;
-  }
-  
-  .step-icon {
-    font-size: 1.2rem;
-    width: 28px;
-    text-align: center;
-    flex-shrink: 0;
-    
-    &.active {
-      animation: pulse 1s ease-in-out infinite;
-    }
-  }
-  
-  .step-text {
-    font-size: 0.9rem;
-    color: #2d3436;
-    
-    .done & {
-      color: #00b894;
-    }
-    
-    .active & {
-      color: #6c5ce7;
-      font-weight: 600;
-    }
-  }
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideUp {
-  from { 
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to { 
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
 @media (max-width: 768px) {
   .dashboard { padding: 20px 12px; }
 
@@ -557,18 +435,7 @@ onUnmounted(() => {
     align-items: center;
     text-align: center;
   }
-  
-  .overlay-content {
-    padding: 32px 24px;
-  }
-  
-  .overlay-title {
-    font-size: 1.1rem;
-  }
-  
-  .step-item .step-text {
-    font-size: 0.8rem;
-  }
+
 }
 
 @media (max-width: 480px) {

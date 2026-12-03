@@ -1,0 +1,59 @@
+/* Шрифты /: файлы из @fontsource, но с font-display: optional — без поздней подмены шрифта, которая сдвигает вёрстку.
+   Файлы первого экрана предзагружаются (scripts/prerender.mjs), так что обычно успевают к первой отрисовке.
+   Сгенерировано из CSS @fontsource; при обновлении пакетов пересобрать тем же способом. */
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 500;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-500-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-500-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 700;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-700-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-700-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 500;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-500-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-500-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 700;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-700-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-700-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-400-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-400-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 600;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-600-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-600-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-400-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-400-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text';
+  font-style: normal;
+  font-display: optional;
+  font-weight: 600;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-600-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-600-normal.woff) format('woff');
+}

@@ -7,7 +7,9 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const ROUTES = ['/new']
+// file — куда положить готовую страницу. Главную нельзя класть в dist/index.html: это общий
+// SPA-фолбэк для всех маршрутов. nginx отдаёт home.html только на точный адрес «/» (location = /).
+const ROUTES = [{ path: '/', file: 'home.html' }]
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
@@ -20,17 +22,27 @@ await build({
 })
 
 const { render } = await import(pathToFileURL(path.join(ssrOut, 'entry-server.mjs')).href)
-const shell = await readFile(path.join(dist, 'index.html'), 'utf8')
+let shell = await readFile(path.join(dist, 'index.html'), 'utf8')
+// Предзагрузка шрифтов первого экрана (кириллица): заголовок и текст приходят раньше, меньше подмен
+const { readdir } = await import('node:fs/promises')
+const assets = await readdir(path.join(dist, 'assets'))
+const preload = ['unbounded-cyrillic-700-normal', 'golos-text-cyrillic-400-normal']
+  .map(name => assets.find(f => f.startsWith(name) && f.endsWith('.woff2')))
+  .filter(Boolean)
+  .map(f => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin>`)
+  .join('')
 
 try {
-  for (const route of ROUTES) {
+  for (const { path: route, file } of ROUTES) {
     const appHtml = await render(route)
     if (!appHtml || appHtml.length < 1000) throw new Error(`пустой рендер ${route}`)
-    const html = shell.replace('<div id="app"></div>', `<div id="app">${appHtml}</div>`)
-    const outDir = path.join(dist, route)
-    await mkdir(outDir, { recursive: true })
-    await writeFile(path.join(outDir, 'index.html'), html)
-    console.log(`[prerender] ${route} → ${path.relative(root, path.join(outDir, 'index.html'))} (${Math.round(html.length / 1024)} КБ)`)
+    const html = shell
+      .replace('</head>', `${preload}</head>`)
+      .replace('<div id="app"></div>', `<div id="app">${appHtml}</div>`)
+    const out = path.join(dist, file)
+    await mkdir(path.dirname(out), { recursive: true })
+    await writeFile(out, html)
+    console.log(`[prerender] ${route} → ${path.relative(root, out)} (${Math.round(html.length / 1024)} КБ)`)
   }
 } finally {
   await rm(ssrOut, { recursive: true, force: true })

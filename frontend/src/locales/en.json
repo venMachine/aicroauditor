@@ -7,60 +7,6 @@
     "start": "Start",
     "credits": "credits"
   },
-  "hero": {
-    "tag": "AI website audit in minutes",
-    "title": "AI CRO Auditor",
-    "subtitle": "AI checks your page for conversion, SEO and UX issues and tells you what to fix first",
-    "btn": "Increase conversions",
-    "badge": "First audit is free",
-    "card": {
-      "title": "Sample report",
-      "potential": "potential",
-      "problems": "problems",
-      "issues": {
-        "btn_hidden": "Button is hidden",
-        "no_reviews": "No reviews",
-        "weak_title": "Weak headline"
-      },
-      "badges": {
-        "urgent": "urgent",
-        "important": "important",
-        "advice": "advice"
-      }
-    },
-    "floats": {
-      "time": "3–7 minutes"
-    }
-  },
-  "features": {
-    "badge": "PROCESS",
-    "title": "How it works",
-    "subtitle": "4 simple steps to boost conversions",
-    "cards": [
-      {
-        "title": "Paste your link",
-        "desc": "Enter your website URL — AI will start the analysis"
-      },
-      {
-        "title": "AI scanning",
-        "desc": "Neural network analyzes every element of the page"
-      },
-      {
-        "title": "Checklist of issues",
-        "desc": "Get a list of urgent and important fixes"
-      },
-      {
-        "title": "Sales growth",
-        "desc": "Implement changes and watch your growth"
-      }
-    ]
-  },
-  "cta": {
-    "title": "Ready to boost your sales?",
-    "subtitle": "Your first audit is free after sign-up",
-    "btn": "Increase conversions",
-    "note": "No card needed for the first audit."
-  },
   "auth": {
     "login": {
       "title": "Sign In",
@@ -264,26 +210,30 @@
   },
   "pricing": {
     "title": "Choose a plan",
-    "popular": "Popular",
     "pay": "Pay",
     "error": "Error",
     "unknown_error": "Unknown error",
     "single": {
       "title": "One audit",
       "price": "$11",
-      "description": "A full report for one website: overall score and key issues, loading speed and Core Web Vitals, SEO, UX/UI, a basic security check (HTTPS, headers, cookies, privacy policy), an action plan and a forecast. Downloadable as PDF."
+      "description": "Audit one page.",
+      "per": "999 ₽ per audit"
     },
     "monthly": {
       "title": "5 audits pack",
       "price": "$33",
-      "period": "",
-      "description": "Five audits with the same report. Good for several websites or for re-checking after fixes. Works out to 598 ₽ per audit. Credits do not expire."
+      "description": "Several pages or a re-check after fixes.",
+      "per": "598 ₽ per audit"
     },
     "pack15": {
       "title": "15 audits pack",
       "price": "6 990 ₽",
-      "description": "Fifteen audits with the same report. For agencies and anyone running many websites. Works out to 466 ₽ per audit. Credits do not expire."
-    }
+      "description": "For agencies and anyone running many websites.",
+      "per": "466 ₽ per audit"
+    },
+    "subtitle": "Your first audit is free. After that, one credit per audit. Credits do not expire.",
+    "redirecting": "Redirecting to payment…",
+    "receipt_note": "Payment via YooKassa, the receipt is sent by email."
   },
   "offer": {
     "title": "Public Offer",
@@ -318,13 +268,6 @@
     "third_party_text": "We do not transfer your data to third parties, except as required by law.",
     "contact": "Privacy contacts",
     "contact_text": "For all privacy-related questions, please contact: privacy@aicrorauditor.com"
-  },
-  "audit_demo": {
-    "badge": "How it works",
-    "title": "See how the audit works",
-    "subtitle": "Video: how an audit goes from a link to a report",
-    "try_now": "Try it",
-    "video_not_supported": "Your browser does not support the video"
   },
   "footer": {
     "rights": "All rights reserved",

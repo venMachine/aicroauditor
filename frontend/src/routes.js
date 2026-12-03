@@ -4,9 +4,9 @@ import { readToken } from './api'
 import NewHome from './views/NewHome.vue'
 
 export const routes = [
-  { path: '/', component: () => import('./views/Home.vue') },
-  // Макет новой главной — на согласовании
-  { path: '/new', component: NewHome, meta: { bare: true } },
+  { path: '/', component: NewHome, meta: { bare: true } },
+  // Адрес макета на время согласования — ведёт на главную
+  { path: '/new', redirect: '/' },
   { path: '/login', component: () => import('./views/Login.vue') },
   { path: '/register', component: () => import('./views/Register.vue') },
   { path: '/auth/callback', component: () => import('./views/AuthCallback.vue') },

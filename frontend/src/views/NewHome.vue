@@ -79,6 +79,27 @@
       </div>
     </section>
 
+    <!-- Сравнение с ручным аудитом -->
+    <section class="compare-sec" aria-labelledby="compare-h">
+      <div class="wrap compare">
+        <div>
+          <h2 id="compare-h">Ручной аудит или ИИ</h2>
+          <p class="compare-lead">Ручной аудит конверсии у агентств стоит от 3 600 до 90 000 ₽ и занимает несколько дней. Здесь 999 ₽ и несколько минут.</p>
+          <p class="caveat">ИИ-аудит не заменяет эксперта, но показывает, с чего начать.</p>
+        </div>
+        <div>
+          <dl class="cmp">
+            <div><dt>Агентство</dt><dd><span class="nw">3 600 – 90 000 ₽</span>, несколько дней</dd></div>
+            <div class="ours"><dt>AI CRO Auditor</dt><dd><span class="nw">999 ₽</span>, несколько минут</dd></div>
+          </dl>
+          <p class="sources">
+            Цены агентств по открытым прайсам, страницы прочитаны 02.12.2026:
+            <template v-for="(s, i) in agencySources" :key="s.url"><a :href="s.url" target="_blank" rel="nofollow noopener noreferrer">{{ s.name }}</a> {{ s.price }}{{ i < agencySources.length - 1 ? ', ' : '.' }}</template>
+          </p>
+        </div>
+      </div>
+    </section>
+
     <!-- Цены -->
     <section id="pricing" class="pricing-sec" aria-labelledby="pricing-h">
       <div class="wrap">
@@ -185,6 +206,14 @@ const steps = [
   { img: 'step-report', title: 'Отчёт и план', text: 'Проблемы по приоритетам, что сделать по каждой и PDF, который можно переслать.' }
 ]
 
+// Цены ручного аудита конверсии у агентств (страницы прочитаны 02.12.2026)
+const agencySources = [
+  { url: 'https://rookee.ru/vitrina-uslug/seo/audit-konversii/', name: 'rookee.ru', price: '3 600 ₽' },
+  { url: 'https://askusers.ru/uslugi/audit-lendinga/', name: 'askusers.ru', price: 'от 8 300 ₽' },
+  { url: 'https://iva-consulting.ru/services/site-conversion-audit/', name: 'iva-consulting.ru', price: '35 000 ₽' },
+  { url: 'https://vasilihin.ru/uslugi/analitika-i-konversiya/cro/audit-konversii-sajta/', name: 'vasilihin.ru', price: '90 000 ₽' }
+]
+
 const plans = [
   { title: '1 аудит', price: '999 ₽', per: '999 ₽ за проверку', text: 'Проверить одну страницу.' },
   { title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за проверку', text: 'Несколько страниц или повторная проверка после правок. Кредиты не сгорают.' },
@@ -242,6 +271,8 @@ const faq = [
   .login { margin-left: auto; }
   .hero-media { order: 3; aspect-ratio: 4 / 5; }
   .hero-text { order: 2; padding-top: 16px; padding-bottom: 28px; }
+  /* Высота заголовка зарезервирована: при подмене шрифта перенос строк не сдвигает картинку ниже (CLS) */
+  .hero h1 { min-height: calc(4 * 1.02em); }
   .hero .lead { font-size: 17px; margin: 18px 0 24px; }
 }
 
@@ -289,6 +320,26 @@ const faq = [
   .step-obj { grid-row: span 3; }
   .step-obj img { width: 120px; height: 120px; }
   .step-n { margin-top: 8px; }
+}
+
+/* ===== Сравнение ===== */
+.compare-sec { padding: clamp(56px, 7vw, 96px) 0 0; }
+.compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.compare-lead { font-size: 19px; color: var(--ink-2); margin-top: 18px; max-width: 34ch; }
+.caveat { margin-top: 16px; padding-left: 14px; border-left: 3px solid var(--ultra); color: var(--ink); max-width: 40ch; }
+.cmp { margin: 0; display: grid; gap: 10px; }
+.cmp > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 18px 22px; border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.cmp dt { color: var(--muted); font-size: 15px; }
+.cmp dd { margin: 0; font: 500 20px/1.3 var(--head); letter-spacing: -0.01em; }
+.cmp .ours { background: var(--night); box-shadow: none; }
+.cmp .ours dt { color: var(--on-dark-2); }
+.cmp .ours dd { color: var(--white); }
+.nw { white-space: nowrap; }
+.sources { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.sources a { color: var(--ultra); }
+@media (max-width: 860px) {
+  .compare { grid-template-columns: 1fr; gap: 24px; }
+  .cmp > div { grid-template-columns: 1fr; gap: 4px; }
 }
 
 /* ===== Цены ===== */
@@ -347,5 +398,5 @@ const faq = [
 .foot a:hover { color: var(--ink); text-decoration: underline; }
 
 /* Секции ниже первого экрана не раскладываются, пока до них не дошла прокрутка */
-.steps-sec, .pricing-sec, .faq-sec, .final { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+.steps-sec, .compare-sec, .pricing-sec, .faq-sec, .final { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 </style>

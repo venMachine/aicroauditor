@@ -1,13 +1,13 @@
 /* Главная с ИИ-визуалами (/new). Все правила под .ai, чтобы не задеть остальной сайт.
    Палитра из арт-дирекшна: ультрамарин, коралл (только находки и проблемные места), белый, почти чёрный. */
-@import '@fontsource/unbounded/cyrillic-500.css';
-@import '@fontsource/unbounded/cyrillic-700.css';
-@import '@fontsource/unbounded/latin-500.css';
-@import '@fontsource/unbounded/latin-700.css';
-@import '@fontsource/golos-text/cyrillic-400.css';
-@import '@fontsource/golos-text/cyrillic-600.css';
-@import '@fontsource/golos-text/latin-400.css';
-@import '@fontsource/golos-text/latin-600.css';
+@import './fonts.css';
+
+/* Запасные шрифты с метриками Unbounded и Golos Text (посчитаны по файлам шрифтов относительно Arial):
+   пока грузится веб-шрифт, текст занимает то же место, и при подмене ничего не прыгает (CLS ≈ 0) */
+@font-face { font-family: 'Unbounded Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Arial'); font-weight: 700; size-adjust: 130.74%; ascent-override: 76.1%; descent-override: 18.74%; line-gap-override: 0%; }
+@font-face { font-family: 'Unbounded Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Arial'); font-weight: 500; size-adjust: 127.75%; ascent-override: 77.89%; descent-override: 19.18%; line-gap-override: 0%; }
+@font-face { font-family: 'Golos Fallback'; src: local('Arial'), local('ArialMT'); font-weight: 400; size-adjust: 105.01%; ascent-override: 93.32%; descent-override: 20.95%; line-gap-override: 0%; }
+@font-face { font-family: 'Golos Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 600; size-adjust: 98.85%; ascent-override: 99.14%; descent-override: 22.26%; line-gap-override: 0%; }
 
 .ai {
   --ultra: #2f2fe4;
@@ -23,8 +23,8 @@
   --line: #d9dcf0;
   --on-dark: #f4f5ff;
   --on-dark-2: #b9bde3;
-  --head: 'Unbounded', 'Golos Text', system-ui, sans-serif;
-  --text: 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --head: 'Unbounded', 'Unbounded Fallback', system-ui, sans-serif;
+  --text: 'Golos Text', 'Golos Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --wrap: 1200px;
 
   background: var(--white);
