@@ -230,12 +230,8 @@ const score = computed(() => (typeof audit.value?.score === 'number' ? Math.roun
 const ringLen = 2 * Math.PI * 60
 const dateLabel = computed(() => audit.value ? new Date(audit.value.createdAt).toLocaleDateString(locale.value === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null)
-const subs = computed(() => [
-  { key: 'ux', value: num(report.value?.ux_ui_audit?.score) },
-  { key: 'seo', value: num(report.value?.seo_audit?.score) },
-  { key: 'speed', value: num(audit.value?.metrics?.performance) },
-  { key: 'security', value: num(sec.value?.summary?.overallScore) }
-])
+// Подоценки считает сервер (backend/utils/subscores.js) — те же, что в PDF
+const subs = computed(() => (Array.isArray(audit.value?.subscores) ? audit.value.subscores : []).map(s => ({ key: s.key, value: num(s.value) })))
 const meaning = computed(() => {
   const s = score.value
   return t(`report.meaning.${s >= 90 ? 'top' : s >= 75 ? 'good' : s >= 50 ? 'mid' : 'low'}`)
@@ -246,15 +242,19 @@ const paragraphs = v => str(v).split(/\n{2,}|\n(?=\S)/).map(s => s.trim()).filte
 const priorityKey = p => { const s = String(p || '').toLowerCase(); return /crit|срочн|критич/.test(s) ? 'urgent' : /high|важн|высок/.test(s) ? 'important' : 'advice' }
 const toIssue = i => ({
   key: priorityKey(i.priority), title: str(i.issue || i.problem), why: str(i.explanation), impact: str(i.business_impact),
-  todo: str(i.recommendation), resources: str(i.resources_needed), expected: str(i.expectedResult || i.expected_result)
+  todo: str(i.recommendation), resources: str(i.resources_needed), expected: str(i.expectedResult || i.expected_result),
+  evidence: str(i.evidence), manual: i.checkManually === true
 })
 const topIssues = computed(() => (report.value?.executive_summary?.top_5_critical_issues || report.value?.executive_summary?.top_7_critical_issues || []).map(toIssue))
-const techIssues = computed(() => (report.value?.technical_audit?.issues || []).map(i => ({ ...toIssue(i), key: 'advice' })))
+// В новом формате (schemaVersion 2) у технических проблем свой приоритет, в старом — всегда «Совет»
+const techIssues = computed(() => (report.value?.technical_audit?.issues || []).map(i => ({ ...toIssue(i), ...(report.value?.schemaVersion >= 2 ? {} : { key: 'advice' }) })))
 const auditBlocks = computed(() => [['seo', 'seo_audit', 'icon-seo'], ['ux', 'ux_ui_audit', 'icon-button']]
   .filter(([, k]) => report.value?.[k])
   .map(([key, k, icon]) => ({ id: key, key, icon, data: report.value[k], issues: (report.value[k].issues || []).map(toIssue) })))
 const forecastRows = computed(() => {
   const f = report.value?.forecast || {}
+  // Новый формат: текст и ожидаемое изменение, всегда как оценка
+  if (f.isEstimate) return [['text', f.text], ['range', f.range]].filter(([, v]) => v).map(([key, v]) => ({ key, value: str(v) }))
   return [['traffic', f.traffic_growth], ['conversion', f.conversion_growth], ['timeline', f.timeline]].filter(([, v]) => v).map(([key, v]) => ({ key, value: str(v) }))
 })
 
@@ -298,10 +298,10 @@ const IssueCard = defineComponent({
     const open = ref(false)
     return () => {
       const i = props.issue
-      const details = [['why', i.why], ['impact', i.impact], ['todo', i.todo], ['resources', i.resources], ['expected', i.expected]].filter(([, v]) => v)
+      const details = [['why', i.why], ['impact', i.impact], ['todo', i.todo], ['resources', i.resources], ['expected', i.expected], ['evidence', i.evidence]].filter(([, v]) => v)
       const hasMore = details.length > 1 || (details[0] && details[0][1].length > 240)
       return h('article', { class: ['issue', `p-${i.key}`, { open: open.value }] }, [
-        h('p', { class: 'prio' }, t(`report.priority.${i.key}`)),
+        h('p', { class: 'prio' }, [t(`report.priority.${i.key}`), i.manual ? h('span', { class: 'manual' }, t('report.manual')) : null]),
         h('h3', { class: 'issue-title' }, i.title),
         details.length ? h('div', { class: 'issue-body' }, (open.value ? details : details.slice(0, 1)).map(([k, v]) => h('div', { class: 'issue-part' }, [
           h('p', { class: 'part-label' }, t(`report.labels.${k}`)),
@@ -560,6 +560,7 @@ watch(() => [route.params.id, route.params.token], () => { stopPolling(); audit.
 .report-page .issue.p-important { --prio: #ff9b85; --prio-ink: #b4451f; }
 .report-page .issue.p-advice { --prio: #8f8ff7; --prio-ink: #2f2fe4; }
 .report-page .prio { font-size: 13px; font-weight: 600; color: var(--prio-ink); margin-bottom: 4px; }
+.report-page .prio .manual { margin-left: 10px; padding: 1px 9px; border-radius: 99px; font-weight: 500; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .report-page .issue-title { font: 500 18px/1.35 var(--head); letter-spacing: -0.01em; color: var(--ink); margin: 0; }
 .report-page .issue-body { display: grid; gap: 12px; margin-top: 12px; }
 .report-page .part-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }

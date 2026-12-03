@@ -7,7 +7,7 @@
       <div class="stage-inner">
         <section class="hero" aria-labelledby="hero-h">
           <header class="top wrap">
-            <router-link to="/new" class="logo" aria-label="AI CRO Auditor, на главную">AI CRO Auditor</router-link>
+            <router-link to="/" class="logo" aria-label="AI CRO Auditor, на главную">AI CRO Auditor</router-link>
             <nav class="nav" aria-label="Разделы">
               <a href="#report">Что в отчёте</a>
               <a href="#pricing">Цены</a>
@@ -37,6 +37,16 @@
         </section>
 
         <section id="report" ref="report" class="report" aria-labelledby="report-h">
+          <!-- Компактный вид для стекла лупы (только в сцене): все 6 пунктов вписаны в круг с отступом от оправы -->
+          <div ref="peek" class="peek" aria-hidden="true">
+            <p class="peek-h">Что в отчёте</p>
+            <ul>
+              <li v-for="f in features" :key="f.title">
+                <img :src="`/landing/ai/${f.img}-240.webp`" width="240" height="240" alt="" loading="lazy" decoding="async" />
+                <span>{{ f.title }}</span>
+              </li>
+            </ul>
+          </div>
           <div class="report-inner wrap">
             <div class="report-head">
               <h2 id="report-h">Что в отчёте</h2>
@@ -61,10 +71,10 @@
 
     <FindingsMarquee />
 
-    <!-- Как проходит проверка -->
+    <!-- Как проходит аудит -->
     <section class="steps-sec" aria-labelledby="steps-h">
       <div class="wrap">
-        <h2 id="steps-h">Как проходит проверка</h2>
+        <h2 id="steps-h">Как проходит аудит</h2>
         <ol class="steps">
           <li v-for="(s, i) in steps" :key="s.title">
             <picture class="step-obj">
@@ -83,7 +93,7 @@
     <section class="compare-sec" aria-labelledby="compare-h">
       <div class="wrap compare">
         <div>
-          <h2 id="compare-h">Ручной аудит или ИИ</h2>
+          <h2 id="compare-h">Ручной аудит или&nbsp;ИИ</h2>
           <p class="compare-lead">Ручной аудит конверсии у агентств стоит от 3 600 до 90 000 ₽ и занимает несколько дней. Здесь 999 ₽ и несколько минут.</p>
           <p class="caveat">ИИ-аудит не заменяет эксперта, но показывает, с чего начать.</p>
         </div>
@@ -105,15 +115,15 @@
       <div class="wrap">
         <div class="sec-head">
           <h2 id="pricing-h">Цены</h2>
-          <p>Первый аудит бесплатный. Дальше один кредит на одну проверку.</p>
+          <p>Первый аудит бесплатный. Дальше один кредит на один аудит.</p>
         </div>
         <ul class="plans">
-          <li v-for="p in plans" :key="p.title">
-            <h3>{{ p.title }}</h3>
+          <li v-for="p in plans" :key="p.title" :class="{ featured: p.featured }">
+            <h3>{{ p.title }}<span v-if="p.featured" class="badge">Выгоднее</span></h3>
             <p class="price">{{ p.price }}</p>
             <p class="per">{{ p.per }}</p>
             <p class="plan-text">{{ p.text }}</p>
-            <router-link to="/register" class="btn btn-line">Купить</router-link>
+            <router-link to="/register" :class="['btn', p.featured ? 'btn-coral' : 'btn-line']">Купить</router-link>
           </li>
         </ul>
       </div>
@@ -180,12 +190,13 @@ const layer = ref(null)
 const glints = ref(null)
 const text = ref(null)
 const report = ref(null)
+const peek = ref(null)
 let cleanup = null
 
 onMounted(async () => {
   const { sceneAllowed, setupScene } = await import('../components/landing/scrollScene.js')
   if (!sceneAllowed()) return
-  cleanup = await setupScene({ stage: stage.value, media: media.value, layer: layer.value, glints: glints.value, text: text.value, report: report.value })
+  cleanup = await setupScene({ stage: stage.value, media: media.value, layer: layer.value, glints: glints.value, text: text.value, report: report.value, peek: peek.value })
 })
 onBeforeUnmount(() => cleanup?.())
 
@@ -202,7 +213,7 @@ const features = [
 
 const steps = [
   { img: 'step-link', title: 'Вставьте ссылку', text: 'Главная, лендинг или карточка товара. Регистрация занимает полминуты.' },
-  { img: 'step-scan', title: 'Проверка за несколько минут', text: 'Открываем страницу, замеряем скорость, проверяем безопасность. ИИ разбирает конверсию, UX и SEO.' },
+  { img: 'step-scan', title: 'Аудит за несколько минут', text: 'Открываем страницу, замеряем скорость, проверяем безопасность. ИИ разбирает конверсию, UX и SEO.' },
   { img: 'step-report', title: 'Отчёт и план', text: 'Проблемы по приоритетам, что сделать по каждой и PDF, который можно переслать.' }
 ]
 
@@ -215,14 +226,14 @@ const agencySources = [
 ]
 
 const plans = [
-  { title: '1 аудит', price: '999 ₽', per: '999 ₽ за проверку', text: 'Проверить одну страницу.' },
-  { title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за проверку', text: 'Несколько страниц или повторная проверка после правок. Кредиты не сгорают.' },
-  { title: '15 аудитов', price: '6 990 ₽', per: '466 ₽ за проверку', text: 'Для агентств и тех, кто ведёт много сайтов. Кредиты не сгорают.' }
+  { title: '1 аудит', price: '999 ₽', per: '999 ₽ за аудит', text: 'Проверить одну страницу.' },
+  { title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за аудит', text: 'Несколько страниц или повторный аудит после правок. Кредиты не сгорают.', featured: true },
+  { title: '15 аудитов', price: '6 990 ₽', per: '466 ₽ за аудит', text: 'Для агентств и тех, кто ведёт много сайтов. Кредиты не сгорают.' }
 ]
 
 const faq = [
-  { q: 'Что если проверка не прошла?', a: 'Кредит вернётся автоматически, а мы сами повторим попытку. Если сайт не открылся, в отчёте будет указана причина.' },
-  { q: 'Сколько длится проверка?', a: 'Обычно от 3 до 7 минут. Страницу можно закрыть: готовый отчёт появится в истории.' },
+  { q: 'Что если аудит не прошёл?', a: 'Кредит вернётся автоматически, а мы сами повторим попытку. Если сайт не открылся, в отчёте будет указана причина.' },
+  { q: 'Сколько длится аудит?', a: 'Обычно от 3 до 7 минут. Страницу можно закрыть: готовый отчёт появится в истории.' },
   { q: 'Что именно проверяется?', a: 'Одна страница по ссылке: текст и структура, кнопки и формы, скорость по PageSpeed, базовая безопасность. ИИ оценивает конверсию, UX и SEO по этим данным.' },
   { q: 'Чего ИИ-аудит не делает?', a: 'Не смотрит вашу аналитику, не проходит оплату и формы до конца, не проверяет весь сайт. Это первый взгляд, он не заменяет эксперта.' },
   { q: 'Можно отдать отчёт клиенту?', a: 'Да, PDF можно переслать как есть.' },
@@ -261,8 +272,13 @@ const faq = [
       radial-gradient(180px 180px at 64% 32%, rgba(255, 255, 255, 0.16), transparent 70%),
       radial-gradient(260px 160px at 78% 78%, rgba(255, 90, 60, 0.10), transparent 70%);
   }
-  .hero::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(11, 13, 26, 0.9) 0%, rgba(11, 13, 26, 0.55) 34%, transparent 56%); }
+  /* Тёмная подложка слева под текстом: текст не спорит со стеклом лупы */
+  .hero::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(11, 13, 26, 0.94) 0%, rgba(11, 13, 26, 0.8) 36%, rgba(11, 13, 26, 0.35) 47%, transparent 58%); }
   .hero-text { margin-top: auto; margin-bottom: auto; padding-top: 0; padding-bottom: 96px; }
+  /* Колонка текста заканчивается на ~45% ширины экрана (стекло лупы начинается с ~52%) */
+  .hero-text { --col: calc(45vw - max((100vw - var(--wrap)) / 2, 0px) - max(24px, 4vw)); }
+  .hero-text > *, .hero .hero-text h1, .hero .hero-text .lead { max-width: var(--col); }
+  .hero .hero-text h1 { font-size: clamp(36px, 3.7vw, 56px); }
 }
 /* Телефон: текст, затем статичная картинка 4:5 */
 @media (max-width: 767px) {
@@ -292,6 +308,16 @@ const faq = [
 .stage.zoom .report { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; padding: 0; will-change: clip-path; }
 .stage.zoom .report-inner { width: 100%; transform-origin: 70% 50%; }
 .stage.zoom .report-head { margin-bottom: 36px; }
+.peek { display: none; }
+/* Компактный вид в стекле: размер и место задаёт scrollScene.js (--peek-w) */
+.stage.zoom .peek { display: block; position: absolute; left: 0; top: 0; z-index: 2; width: var(--peek-w, 480px); transform: translate(-50%, -50%); font-size: calc(var(--peek-w, 480px) / 26); pointer-events: none; }
+.peek-h { font: 700 1.5em/1.1 var(--head); color: var(--white); letter-spacing: -0.02em; margin: 0 0 0.9em; text-align: center; }
+.peek ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em 1.1em; }
+.peek li { display: flex; align-items: center; gap: 0.6em; color: var(--white); font-weight: 600; line-height: 1.2; }
+.peek img { width: 2.6em; height: 2.6em; object-fit: contain; flex: none; }
+/* Шапка над сценой: тёмное стекло во всю ширину, чтобы меню читалось поверх оправы и блока */
+.stage.zoom .top { z-index: 7; }
+.stage.zoom .top::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); z-index: -1; background: rgba(11, 13, 26, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(185, 189, 227, 0.14); }
 
 @media (max-width: 1023px) {
   .report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -303,7 +329,7 @@ const faq = [
   .obj img { width: 88px; height: 88px; }
 }
 
-/* ===== Как проходит проверка ===== */
+/* ===== Как проходит аудит ===== */
 .steps-sec { background: var(--mist); padding: clamp(64px, 9vw, 120px) 0; }
 .steps-sec h2 { margin-bottom: 48px; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; position: relative; }
@@ -353,10 +379,16 @@ const faq = [
 .per { color: var(--ultra); font-weight: 600; font-size: 15px; margin-top: 10px; }
 .plan-text { color: var(--ink-2); font-size: 16px; margin: 16px 0 28px; }
 .plans .btn { margin-top: auto; align-self: flex-start; }
+/* Пакет «5 аудитов»: акцентная рамка, залитая кнопка и пометка «Выгоднее» */
+.plans li.featured { position: relative; z-index: 1; margin: -10px 0; padding-top: 46px; padding-bottom: 46px; border-radius: 28px; background: #f4f5ff; box-shadow: inset 0 0 0 2px var(--ultra), 0 24px 48px rgba(47, 47, 228, 0.12); }
+.plans li.featured + li, .plans li + li.featured { border-left-color: transparent; }
+.badge { display: inline-block; margin-left: 12px; padding: 3px 10px; border-radius: 999px; background: var(--ultra); color: var(--white); font: 600 13px/1.4 var(--text); vertical-align: middle; }
 @media (max-width: 860px) {
   .sec-head { grid-template-columns: 1fr; gap: 12px; }
   .plans { grid-template-columns: 1fr; }
   .plans li + li { border-left: 0; border-top: 1.5px solid var(--line); }
+  .plans li.featured { margin: 0; }
+  .plans li.featured + li, .plans li + li.featured { border-top-color: transparent; }
 }
 
 /* ===== Вопросы ===== */

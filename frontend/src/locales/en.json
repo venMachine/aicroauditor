@@ -89,7 +89,7 @@
     "monthly": {
       "title": "5 audits pack",
       "price": "$33",
-      "description": "Several pages or a re-check after fixes.",
+      "description": "Several pages or a repeat audit after fixes.",
       "per": "598 ₽ per audit"
     },
     "pack15": {
@@ -100,7 +100,8 @@
     },
     "subtitle": "Your first audit is free. After that, one credit per audit. Credits do not expire.",
     "redirecting": "Redirecting to payment…",
-    "receipt_note": "Payment via YooKassa, the receipt is sent by email."
+    "receipt_note": "Payment via YooKassa, the receipt is sent by email.",
+    "best": "Best value"
   },
   "offer": {
     "title": "Public Offer",
@@ -193,6 +194,7 @@
     "checked": "Checked",
     "outOf": "of 100",
     "sub": {
+      "conversion": "Conversion",
       "ux": "UX",
       "seo": "SEO",
       "speed": "Speed",
@@ -236,8 +238,9 @@
       "why": "Why it matters",
       "impact": "Business impact",
       "todo": "What to do",
-      "resources": "Resources",
-      "expected": "Expected effect (AI estimate)"
+      "resources": "Who and how long",
+      "expected": "Expected effect (AI estimate)",
+      "evidence": "Based on"
     },
     "metricState": {
       "good": "good",
@@ -275,7 +278,9 @@
       "forecast": "Forecast (AI estimate, not a promise)",
       "traffic": "Traffic",
       "conversion": "Conversion",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "text": "What will change",
+      "range": "Expected change"
     },
     "legacy": "Recommendations",
     "progress": {
@@ -301,6 +306,7 @@
         "timeout": "The audit took too long and was stopped.",
         "internal": "An internal error occurred. Please try again."
       }
-    }
+    },
+    "manual": "check manually"
   }
 }

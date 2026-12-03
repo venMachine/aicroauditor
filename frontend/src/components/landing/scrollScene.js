@@ -21,7 +21,7 @@ function lensPoint(box) {
   return { x: ox + IMG.cx * w, y: oy + IMG.cy * h, r: IMG.r * w }
 }
 
-export async function setupScene({ stage, media, layer, glints, text, report }) {
+export async function setupScene({ stage, media, layer, glints, text, report, peek }) {
   const [{ gsap }, { ScrollTrigger }, { default: Lenis }] = await Promise.all([
     import('gsap'), import('gsap/ScrollTrigger'), import('lenis')
   ])
@@ -37,6 +37,19 @@ export async function setupScene({ stage, media, layer, glints, text, report }) 
   const point = () => lensPoint(media.getBoundingClientRect())
   const clip = (r) => () => { const p = point(); return `circle(${typeof r === 'function' ? r(p) : r}px at ${p.x}px ${p.y}px)` }
   const diag = () => Math.hypot(window.innerWidth, window.innerHeight)
+  // Радиус стекла в середине сцены: не больше 1,55 радиуса линзы и не заходит под шапку
+  const HEADER = 76
+  const glassR = p => Math.max(120, Math.min(p.r * 1.55, p.y - HEADER - 12))
+  // Компактный список вписан в круг: квадрат со стороной R·√2, минус ~8% радиуса на отступ от оправы
+  const placePeek = () => {
+    if (!peek) return
+    const p = point()
+    const w = Math.round(glassR(p) * 1.28)
+    peek.style.left = `${p.x}px`
+    peek.style.top = `${p.y}px`
+    peek.style.setProperty('--peek-w', `${w}px`)
+  }
+  placePeek()
 
   // Прокрутка: лупа приближается, сквозь её стекло проступает блок «Что в отчёте», затем он заполняет экран
   const tl = gsap.timeline({
@@ -45,8 +58,11 @@ export async function setupScene({ stage, media, layer, glints, text, report }) 
   })
   tl.fromTo(media, { scale: 1, transformOrigin: () => { const p = point(); return `${p.x}px ${p.y}px` } }, { scale: 1.7, duration: 0.5 }, 0)
     .to(text, { opacity: 0, y: -50, duration: 0.25 }, 0)
-    .fromTo(report, { clipPath: clip(0) }, { clipPath: clip(p => p.r * 1.55), duration: 0.5 }, 0)
-    .fromTo(report.querySelector('.report-inner'), { scale: 1.12 }, { scale: 1, duration: 1 }, 0)
+    .fromTo(report, { clipPath: clip(0) }, { clipPath: clip(glassR), duration: 0.5 }, 0)
+    // В стекле — компактный список; полная сетка проявляется, когда круг раскрывается на весь экран
+    .fromTo(report.querySelector('.report-inner'), { scale: 1.12, opacity: 0 }, { scale: 1, duration: 1 }, 0)
+    .to(report.querySelector('.report-inner'), { opacity: 1, duration: 0.2 }, 0.55)
+    .fromTo(peek, { opacity: 1 }, { opacity: 0, duration: 0.15 }, 0.5)
     .to(media, { scale: 2.8, opacity: 0, duration: 0.5 }, 0.5)
     .to(report, { clipPath: () => { const p = point(); return `circle(${diag()}px at ${p.x}px ${p.y}px)` }, duration: 0.5 }, 0.5)
 
@@ -65,15 +81,17 @@ export async function setupScene({ stage, media, layer, glints, text, report }) 
     raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(step) : 0
   }
   stage.addEventListener('pointermove', onMove)
+  ScrollTrigger.addEventListener('refresh', placePeek)
 
   return () => {
     stage.removeEventListener('pointermove', onMove)
+    ScrollTrigger.removeEventListener('refresh', placePeek)
     cancelAnimationFrame(raf)
     tl.scrollTrigger?.kill()
     tl.kill()
     gsap.ticker.remove(tick)
     lenis.destroy()
     stage.classList.remove('zoom')
-    for (const el of [media, layer, glints, text, report]) el.removeAttribute('style')
+    for (const el of [media, layer, glints, text, report, peek]) el?.removeAttribute('style')
   }
 }

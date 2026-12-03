@@ -7,12 +7,12 @@
       <p v-if="error" class="pay-error" role="alert">{{ error }}</p>
 
       <ul class="plans">
-        <li v-for="p in plans" :key="p.key">
-          <h2>{{ t(`pricing.${p.key}.title`) }}</h2>
+        <li v-for="p in plans" :key="p.key" :class="{ featured: p.featured }">
+          <h2>{{ t(`pricing.${p.key}.title`) }}<span v-if="p.featured" class="badge">{{ t('pricing.best') }}</span></h2>
           <p class="price">{{ t(`pricing.${p.key}.price`) }}</p>
           <p class="per">{{ t(`pricing.${p.key}.per`) }}</p>
           <p class="plan-text">{{ t(`pricing.${p.key}.description`) }}</p>
-          <button type="button" class="btn btn-line" :disabled="loading === p.key" @click="pay(p.key)">
+          <button type="button" :class="['btn', p.featured ? 'btn-coral' : 'btn-line']" :disabled="loading === p.key" @click="pay(p.key)">
             {{ loading === p.key ? t('pricing.redirecting') : t('pricing.pay') }}
           </button>
         </li>
@@ -30,7 +30,8 @@ import '../components/landing/ai.css'
 import { apiErrorMessage } from '../api'
 
 const { t } = useI18n()
-const plans = [{ key: 'single' }, { key: 'monthly' }, { key: 'pack15' }]
+// «monthly» — пакет 5 аудитов, выделен как выгодный
+const plans = [{ key: 'single' }, { key: 'monthly', featured: true }, { key: 'pack15' }]
 const loading = ref('')
 const error = ref('')
 
@@ -66,9 +67,14 @@ h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.05; font-weight: 700; let
 .plan-text { color: var(--ink-2); font-size: 16px; margin: 16px 0 28px; }
 .plans .btn { margin-top: auto; align-self: flex-start; }
 .plans .btn:disabled { opacity: 0.6; cursor: wait; }
+.plans li.featured { position: relative; z-index: 1; margin: -10px 0; padding-top: 46px; padding-bottom: 46px; border-radius: 28px; background: #f4f5ff; box-shadow: inset 0 0 0 2px var(--ultra), 0 24px 48px rgba(47, 47, 228, 0.12); }
+.plans li.featured + li, .plans li + li.featured { border-left-color: transparent; }
+.badge { display: inline-block; margin-left: 12px; padding: 3px 10px; border-radius: 999px; background: var(--ultra); color: var(--white); font: 600 13px/1.4 var(--text); vertical-align: middle; }
 .note { color: var(--muted); font-size: 15px; margin-top: 18px; }
 @media (max-width: 860px) {
   .plans { grid-template-columns: 1fr; }
   .plans li + li { border-left: 0; border-top: 1.5px solid var(--line); }
+  .plans li.featured { margin: 0; }
+  .plans li.featured + li, .plans li + li.featured { border-top-color: transparent; }
 }
 </style>
