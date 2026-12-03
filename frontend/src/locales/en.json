@@ -73,141 +73,6 @@
     "payment_pending": "Payment received, waiting for confirmation from YooKassa. Credits will appear within a minute.",
     "payment_delayed": "Payment confirmation is delayed. Refresh the page in a couple of minutes. If credits do not appear, contact us via the Contacts page."
   },
-  "result": {
-    "loading": "Loading...",
-    "not_found": "Audit not found",
-    "back": "Back",
-    "pdf_error": "PDF generation error",
-    "header": {
-      "title": "Audit Result",
-      "score": "Score"
-    },
-    "sections": {
-      "executive_summary": "Executive Summary",
-      "technical_audit": "Technical Audit",
-      "seo_audit": "SEO Audit",
-      "ux_ui_audit": "UX/UI Audit",
-      "prioritization": "Prioritization",
-      "roadmap": "Roadmap",
-      "forecast": "Forecast",
-      "recommendations": "Recommendations",
-      "security": "Security"
-    },
-    "metrics": {
-      "performance": "Performance",
-      "accessibility": "Accessibility",
-      "bestPractices": "Best Practices",
-      "seo": "SEO",
-      "lcp": "LCP",
-      "cls": "CLS",
-      "ttfb": "TTFB",
-      "inp": "INP"
-    },
-    "metrics_norm": {
-      "performance": "Norm: ≥ 90",
-      "accessibility": "Norm: ≥ 90",
-      "bestPractices": "Norm: ≥ 90",
-      "seo": "Norm: ≥ 90",
-      "lcp": "Norm: < 2.5 s",
-      "cls": "Norm: < 0.1",
-      "ttfb": "Norm: < 200 ms",
-      "inp": "Norm: < 200 ms"
-    },
-    "metrics_explanation": {
-      "performance": "Overall page load speed and responsiveness.",
-      "accessibility": "Site accessibility for people with disabilities.",
-      "bestPractices": "Compliance with modern web standards.",
-      "seo": "Search engine optimization.",
-      "lcp": "Main content load speed.",
-      "cls": "Layout stability during loading.",
-      "ttfb": "Server response time.",
-      "inp": "Response time to user actions."
-    },
-    "cweb_vitals": "Core Web Vitals",
-    "issues_and_solutions": "Issues and Solutions",
-    "issue_labels": {
-      "explanation": "Explanation",
-      "business_impact": "Business Impact",
-      "recommendation": "Recommendation",
-      "resources": "Resources Needed",
-      "expected_result": "Expected Result"
-    },
-    "forecast_labels": {
-      "traffic_growth": "Traffic Growth",
-      "conversion_growth": "Conversion Growth",
-      "timeline": "Timeline"
-    },
-    "priority": {
-      "critical": "Critical",
-      "high": "High",
-      "medium": "Medium",
-      "low": "Low"
-    },
-    "roadmap": {
-      "week_1": "Week 1",
-      "week_2": "Week 2",
-      "week_3": "Week 3",
-      "month_1": "Month 1",
-      "month_2": "Month 2",
-      "month_3": "Month 3",
-      "quarter_1": "Quarter 1",
-      "quarter_2": "Quarter 2"
-    },
-    "actions": {
-      "to_dashboard": "To Dashboard",
-      "refill_credits": "Refill Credits",
-      "download_pdf": "Download PDF"
-    },
-    "no_data": {
-      "prioritization": "No prioritization data available",
-      "roadmap": "No roadmap data available",
-      "forecast": "no data",
-      "expected_result": "Expected result not specified"
-    },
-    "score": {
-      "good": "Good",
-      "medium": "Medium",
-      "bad": "Bad"
-    },
-    "report_in_ru": "This report is written in Russian.",
-    "report_in_en": "This report is written in English.",
-    "progress": {
-      "title": "Analyzing the website",
-      "elapsed": "Elapsed",
-      "hint": "This usually takes 3 to 7 minutes. You can close the page: the report will be saved in your history.",
-      "steps": {
-        "crawl": "Loading the page",
-        "metrics": "Measuring speed and checking security",
-        "ai": "AI is reviewing the site",
-        "report": "Building the report"
-      }
-    },
-    "failed": {
-      "title": "Could not audit the website",
-      "refunded": "Your credit has been refunded.",
-      "retry": "Try again",
-      "reasons": {
-        "site_unreachable": "The site did not open: it is unavailable, returns an error or loads too slowly.",
-        "ai_failed": "The analysis service is temporarily unavailable. Please try again in a few minutes.",
-        "ai_invalid": "The AI returned an incomplete answer. Running the audit again usually helps.",
-        "timeout": "The analysis took too long and was stopped.",
-        "internal": "An internal error occurred. Please try again."
-      }
-    },
-    "security": {
-      "score": "Security score",
-      "critical": "Main issues",
-      "recommendations": "What to do",
-      "ssl_valid": "Certificate is valid",
-      "ssl_invalid": "No HTTPS or invalid certificate",
-      "expires_in": "Expires in {days} days",
-      "headers_title": "Headers and cookies",
-      "policy_title": "Privacy policy",
-      "policy_found": "Found",
-      "policy_missing": "Not found",
-      "link": "Open"
-    }
-  },
   "pricing": {
     "title": "Choose a plan",
     "pay": "Pay",
@@ -315,5 +180,124 @@
   "not_found": {
     "text": "This page does not exist.",
     "home": "Go to home page"
+  },
+  "report": {
+    "allAudits": "All audits",
+    "home": "Home",
+    "loading": "Loading the report…",
+    "notFound": "Report not found. The link may have been revoked or the audit deleted.",
+    "back": "Go back",
+    "title": "Website audit",
+    "checked": "Checked",
+    "outOf": "of 100",
+    "sub": {
+      "ux": "UX",
+      "seo": "SEO",
+      "speed": "Speed",
+      "security": "Security"
+    },
+    "meaning": {
+      "top": "A strong page, only small things left.",
+      "good": "A good base with room to improve.",
+      "mid": "Noticeable problems that cost you leads.",
+      "low": "Many serious problems: start with the urgent items."
+    },
+    "pdf": "Download PDF",
+    "pdfLoading": "Preparing PDF…",
+    "pdfError": "Could not download the PDF. Please try again.",
+    "share": "Share link",
+    "shareLoading": "Creating link…",
+    "shareCopied": "Link copied. It opens the report without signing in.",
+    "shareReady": "Report link. It opens without signing in:",
+    "shareRevoke": "Revoke link",
+    "shareRevoked": "Link revoked.",
+    "shareError": "Could not create the link.",
+    "sharedNote": "Report opened via a shared link.",
+    "toc": "Sections",
+    "sections": {
+      "summary": "Summary",
+      "speed": "Speed",
+      "seo": "SEO",
+      "ux": "UX and conversion",
+      "security": "Security",
+      "plan": "Plan and forecast"
+    },
+    "keyIssues": "Key issues",
+    "more": "More",
+    "less": "Less",
+    "priority": {
+      "urgent": "Urgent",
+      "important": "Important",
+      "advice": "Advice"
+    },
+    "labels": {
+      "why": "Why it matters",
+      "impact": "Business impact",
+      "todo": "What to do",
+      "resources": "Resources",
+      "expected": "Expected effect (AI estimate)"
+    },
+    "metricState": {
+      "good": "good",
+      "mid": "needs work",
+      "bad": "poor",
+      "none": "no data"
+    },
+    "metricsNote": "PageSpeed Insights (Lighthouse) desktop measurement and real Chrome UX Report data. Thresholds are Google recommendations.",
+    "norms": {
+      "score": "good is 90+",
+      "lcp": "good is under 2.5 s",
+      "cls": "good is under 0.1",
+      "inp": "good is under 200 ms",
+      "ttfb": "good is under 800 ms",
+      "fcp": "good is under 1.8 s"
+    },
+    "techIssues": "Technical notes",
+    "status": "Status",
+    "security": {
+      "critical": "Main issues",
+      "recs": "What to do",
+      "ssl": "HTTPS and certificate",
+      "headers": "Headers and cookies",
+      "policy": "Privacy policy",
+      "found": "found",
+      "missing": "not found",
+      "valid": "certificate is valid",
+      "invalid": "no HTTPS or invalid certificate",
+      "days": "expires in {n} days",
+      "open": "open"
+    },
+    "plan": {
+      "priorities": "Priorities",
+      "roadmap": "Roadmap",
+      "forecast": "Forecast (AI estimate, not a promise)",
+      "traffic": "Traffic",
+      "conversion": "Conversion",
+      "timeline": "Timeline"
+    },
+    "legacy": "Recommendations",
+    "progress": {
+      "title": "Audit in progress",
+      "elapsed": "Elapsed",
+      "hint": "This usually takes 3 to 7 minutes. You can close the page: the report will be saved in your history.",
+      "steps": {
+        "crawl": "Loading the page",
+        "metrics": "Measuring speed and checking security",
+        "ai": "AI is reviewing conversion, UX and SEO",
+        "report": "Building the report"
+      }
+    },
+    "failed": {
+      "title": "Could not audit the website",
+      "refunded": "Your credit has been refunded.",
+      "retry": "Try again",
+      "reasons": {
+        "site_unreachable": "The site did not open: it is unavailable, returns an error or loads too slowly.",
+        "ai_failed": "The analysis service is temporarily unavailable. We already tried the backup model. Please try again in a few minutes.",
+        "ai_invalid": "The models returned an incomplete answer. Running the audit again usually helps.",
+        "timeout": "The audit took too long and was stopped.",
+        "internal": "An internal error occurred. Please try again."
+      }
+    }
   }
 }

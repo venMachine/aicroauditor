@@ -47,14 +47,24 @@ export function apiErrorMessage(error, t) {
   return t('errors.generic')
 }
 
-export async function downloadAuditPdf(id, lang) {
-  const response = await axios.post(`/api/audit/${id}/pdf`, { lang }, { responseType: 'blob' })
-  const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }))
+function saveBlob(data, filename) {
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `audit-report-${id}.pdf`
+  link.download = filename
   document.body.appendChild(link)
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
+export async function downloadAuditPdf(id, lang) {
+  const response = await axios.post(`/api/audit/${id}/pdf`, { lang }, { responseType: 'blob' })
+  saveBlob(response.data, `audit-report-${id}.pdf`)
+}
+
+// PDF по публичной ссылке «Поделиться» (без входа)
+export async function downloadSharedPdf(token, lang) {
+  const response = await axios.get(`/api/audit/shared/${encodeURIComponent(token)}/pdf`, { params: { lang }, responseType: 'blob' })
+  saveBlob(response.data, `audit-report-${token}.pdf`)
 }

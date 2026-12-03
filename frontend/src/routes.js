@@ -12,7 +12,9 @@ export const routes = [
   { path: '/auth/callback', component: () => import('./views/AuthCallback.vue') },
   { path: '/dashboard', component: () => import('./views/Dashboard.vue'), meta: { auth: true } },
   { path: '/pricing', component: () => import('./views/Pricing.vue'), meta: { auth: true } },
-  { path: '/audit/:id', component: () => import('./views/AuditResult.vue'), meta: { auth: true } },
+  { path: '/audit/:id', component: () => import('./views/AuditResult.vue'), meta: { auth: true, bare: true } },
+  // Публичная ссылка «Поделиться»: отчёт без входа
+  { path: '/r/:token', component: () => import('./views/AuditResult.vue'), meta: { bare: true } },
   { path: '/offer', component: () => import('./views/Offer.vue') },
   { path: '/contacts', component: () => import('./views/Contacts.vue') },
   { path: '/privacy', component: () => import('./views/Privacy.vue') },

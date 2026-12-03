@@ -1,1219 +1,570 @@
 <template>
-  <div class="result">
-    <div class="container">
-      <div v-if="loading" class="loading">
-        <div class="spinner"></div>
-        <p>{{ t('result.loading') }}</p>
+  <div class="ai report-page">
+    <!-- Верхняя панель -->
+    <header class="bar">
+      <div class="wrap bar-row">
+        <router-link :to="shared ? '/' : '/dashboard'" class="logo">AI CRO Auditor</router-link>
+        <router-link v-if="!shared" to="/dashboard" class="bar-link">{{ t('report.allAudits') }}</router-link>
+        <router-link v-else to="/" class="bar-link">{{ t('report.home') }}</router-link>
       </div>
+    </header>
 
-      <!-- Анализ ещё идёт -->
-      <div v-else-if="audit && audit.status === 'processing'" class="card progress-card">
-        <div class="spinner"></div>
-        <h2>{{ t('result.progress.title') }}</h2>
-        <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
-        <ul class="progress-steps">
-          <li v-for="(step, idx) in progressSteps" :key="idx" :class="{ done: idx < progressIndex, active: idx === progressIndex }">
-            {{ step }}
-          </li>
-        </ul>
-        <p class="progress-time">{{ t('result.progress.elapsed') }}: {{ elapsedLabel }}</p>
-        <p class="hint">{{ t('result.progress.hint') }}</p>
+    <!-- Загрузка -->
+    <div v-if="loading" class="state wrap"><span class="spinner" aria-hidden="true"></span><p>{{ t('report.loading') }}</p></div>
+
+    <!-- Идёт проверка -->
+    <section v-else-if="audit && audit.status === 'processing'" class="state-card">
+      <div class="wrap narrow">
+        <span class="spinner" aria-hidden="true"></span>
+        <h1>{{ t('report.progress.title') }}</h1>
+        <p class="domain-sm">{{ domain }}</p>
+        <ol class="progress">
+          <li v-for="(step, i) in progressSteps" :key="i" :class="{ done: i < progressIndex, active: i === progressIndex }">{{ step }}</li>
+        </ol>
+        <p class="muted-dark">{{ t('report.progress.elapsed') }}: <span class="tnum">{{ elapsedLabel }}</span></p>
+        <p class="muted-dark">{{ t('report.progress.hint') }}</p>
       </div>
+    </section>
 
-      <!-- Анализ завершился ошибкой -->
-      <div v-else-if="audit && audit.status === 'failed'" class="card progress-card failed">
-        <h2>{{ t('result.failed.title') }}</h2>
-        <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
-        <p>{{ failedReason }}</p>
-        <p class="refund-note">{{ t('result.failed.refunded') }}</p>
-        <router-link to="/dashboard" class="btn btn-primary">{{ t('result.failed.retry') }}</router-link>
+    <!-- Ошибка -->
+    <section v-else-if="audit && audit.status === 'failed'" class="state-card">
+      <div class="wrap narrow">
+        <h1>{{ t('report.failed.title') }}</h1>
+        <p class="domain-sm">{{ domain }}</p>
+        <p class="on-dark">{{ failedReason }}</p>
+        <p class="refund">{{ t('report.failed.refunded') }}</p>
+        <router-link to="/dashboard" class="btn btn-coral">{{ t('report.failed.retry') }}</router-link>
       </div>
+    </section>
 
-      <div v-else-if="audit" class="result-content">
-        <!-- Хедер -->
-        <div class="card result-header">
-          <h2>{{ t('result.header.title') }}</h2>
+    <!-- Отчёт -->
+    <template v-else-if="audit">
+      <section class="cover" aria-labelledby="cover-h">
+        <picture class="cover-media" aria-hidden="true">
+          <source type="image/avif" srcset="/landing/ai/final-768.avif 768w, /landing/ai/final-1024.avif 1024w, /landing/ai/final-1536.avif 1536w" sizes="(max-width: 767px) 100vw, 60vw" />
+          <img src="/landing/ai/final-1024.webp" srcset="/landing/ai/final-768.webp 768w, /landing/ai/final-1024.webp 1024w, /landing/ai/final-1536.webp 1536w" sizes="(max-width: 767px) 100vw, 60vw" width="1536" height="864" alt="" decoding="async" />
+        </picture>
+        <div class="wrap cover-grid">
+          <div class="cover-text">
+            <p class="kicker">{{ t('report.title') }}</p>
+            <h1 id="cover-h">{{ domain }}</h1>
+            <p class="date">{{ t('report.checked') }}: {{ dateLabel }}</p>
+            <p v-if="shared" class="shared-note">{{ t('report.sharedNote') }}</p>
 
-          <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
-
-          <div class="score-container">
-            <span class="score-big">{{ audit.score ?? audit.fullReport?.score ?? '—' }}</span>
-            <span class="score-total">/ 100</span>
+            <div class="actions">
+              <button type="button" class="btn btn-coral" :disabled="pdfLoading" @click="downloadPdf">{{ pdfLoading ? t('report.pdfLoading') : t('report.pdf') }}</button>
+              <button v-if="!shared" type="button" class="btn btn-glass" :disabled="shareLoading" @click="share">{{ shareLoading ? t('report.shareLoading') : t('report.share') }}</button>
+            </div>
+            <p v-if="pdfError" class="msg err" role="alert">{{ pdfError }}</p>
+            <div v-if="shareUrl" class="share-box">
+              <label for="share-url">{{ shareCopied ? t('report.shareCopied') : t('report.shareReady') }}</label>
+              <input id="share-url" :value="shareUrl" readonly @focus="e => e.target.select()" />
+              <button type="button" class="link-btn" @click="revoke">{{ t('report.shareRevoke') }}</button>
+            </div>
+            <p v-if="shareMsg" class="msg" role="status">{{ shareMsg }}</p>
           </div>
 
-          <p v-if="audit.language && audit.language !== locale" class="hint">
-            {{ t(`result.report_in_${audit.language}`) }}
-          </p>
+          <div class="score-card">
+            <div class="ring" role="img" :aria-label="`${score ?? '—'} ${t('report.outOf')}`">
+              <svg viewBox="0 0 140 140" aria-hidden="true">
+                <circle cx="70" cy="70" r="60" class="ring-track" />
+                <circle cx="70" cy="70" r="60" class="ring-arc" :stroke-dasharray="ringLen" :stroke-dashoffset="ringLen * (1 - (score || 0) / 100)" transform="rotate(-90 70 70)" />
+              </svg>
+              <span class="ring-num" aria-hidden="true">{{ score ?? '—' }}</span>
+              <span class="ring-of" aria-hidden="true">{{ t('report.outOf') }}</span>
+            </div>
+            <ul class="subs">
+              <li v-for="s in subs" :key="s.key">
+                <span class="sub-label">{{ t(`report.sub.${s.key}`) }}</span>
+                <span class="sub-bar" aria-hidden="true"><span :style="{ width: (s.value ?? 0) + '%' }"></span></span>
+                <span class="sub-val tnum">{{ s.value ?? '—' }}</span>
+              </li>
+            </ul>
+            <p v-if="score !== null" class="meaning">{{ meaning }}</p>
+          </div>
         </div>
+      </section>
 
-   
-        <template v-if="reportData && Object.keys(reportData).length > 0">
-          
-     
-          <div v-if="reportData.executive_summary" class="card section-card">
-            <h3>{{ t('result.sections.executive_summary') }}</h3>
-            <div v-if="reportData.executive_summary.overall_assessment" class="overall-assessment">
-              <p>{{ reportData.executive_summary.overall_assessment }}</p>
-            </div>
-            
-            <div 
-              v-for="(item, idx) in getExecutiveSummaryIssues()" 
-              :key="idx" 
-              class="issue-card"
-            >
-              <div class="issue-header">
-                <span class="priority-badge" :class="getPriorityClass(item.priority)">
-                  {{ item.priority || t('result.priority.medium') }}
-                </span>
-                <h4 class="issue-title">{{ item.issue }}</h4>
+      <div class="body">
+        <div class="wrap body-grid">
+          <!-- Оглавление -->
+          <nav class="toc" :aria-label="t('report.toc')">
+            <a v-for="s in sections" :key="s.id" :href="`#${s.id}`" :class="{ active: activeSection === s.id }" @click.prevent="goTo(s.id)">
+              <img :src="`/landing/ai/${s.icon}-240.webp`" width="28" height="28" alt="" loading="lazy" />
+              <span>{{ t(`report.sections.${s.key}`) }}</span>
+            </a>
+          </nav>
+
+          <div class="content">
+            <!-- Главное -->
+            <section v-if="report" id="summary" class="sec">
+              <h2><img src="/landing/ai/icon-score-240.webp" width="44" height="44" alt="" />{{ t('report.sections.summary') }}</h2>
+              <p v-for="(p, i) in paragraphs(report.executive_summary?.overall_assessment)" :key="i" class="prose">{{ p }}</p>
+              <h3 v-if="topIssues.length" class="sub-h">{{ t('report.keyIssues') }}</h3>
+              <IssueCard v-for="(it, i) in topIssues" :key="'top' + i" :issue="it" />
+            </section>
+
+            <!-- Скорость -->
+            <section id="speed" class="sec">
+              <h2><img src="/landing/ai/icon-speed-240.webp" width="44" height="44" alt="" loading="lazy" />{{ t('report.sections.speed') }}</h2>
+              <ul class="metrics">
+                <li v-for="m in metricRows" :key="m.key" :class="'m-' + m.state">
+                  <span class="m-name">{{ m.name }}</span>
+                  <span class="m-val tnum">{{ m.display }}</span>
+                  <span class="m-state">{{ t(`report.metricState.${m.state}`) }}</span>
+                  <span class="m-norm">{{ m.norm }}</span>
+                </li>
+              </ul>
+              <p class="note">{{ t('report.metricsNote') }}</p>
+              <template v-if="techIssues.length">
+                <h3 class="sub-h">{{ t('report.techIssues') }}</h3>
+                <IssueCard v-for="(it, i) in techIssues" :key="'tech' + i" :issue="it" />
+              </template>
+            </section>
+
+            <!-- SEO и UX -->
+            <section v-for="blk in auditBlocks" :id="blk.id" :key="blk.id" class="sec">
+              <h2><img :src="`/landing/ai/${blk.icon}-240.webp`" width="44" height="44" alt="" loading="lazy" />{{ t(`report.sections.${blk.key}`) }}</h2>
+              <p v-if="blk.data.status || blk.data.score != null" class="status-line">
+                <span v-if="blk.data.score != null" class="pill tnum">{{ blk.data.score }}/100</span>
+                <span v-if="blk.data.status">{{ blk.data.status }}</span>
+              </p>
+              <IssueCard v-for="(it, i) in blk.issues" :key="blk.id + i" :issue="it" />
+            </section>
+
+            <!-- Безопасность -->
+            <section v-if="sec?.summary" id="security" class="sec">
+              <h2><img src="/landing/ai/icon-security-240.webp" width="44" height="44" alt="" loading="lazy" />{{ t('report.sections.security') }}</h2>
+              <p class="status-line"><span class="pill tnum">{{ sec.summary.overallScore }}/100</span><span>{{ sec.summary.status }}</span></p>
+              <IssueCard v-for="(c, i) in sec.summary.criticalIssues || []" :key="'sc' + i" :issue="{ key: 'urgent', title: c }" />
+              <div class="sec-grid">
+                <div>
+                  <h3>{{ t('report.security.ssl') }}</h3>
+                  <p>{{ sec.ssl?.isValid ? t('report.security.valid') : t('report.security.invalid') }}</p>
+                  <p v-if="sec.ssl?.expiresIn != null" class="muted">{{ t('report.security.days', { n: sec.ssl.expiresIn }) }}</p>
+                </div>
+                <div v-if="sec.vulnerabilities">
+                  <h3>{{ t('report.security.headers') }}</h3>
+                  <p>{{ sec.vulnerabilities.headers?.status }}</p>
+                  <p class="muted">{{ sec.vulnerabilities.cookies?.status }}</p>
+                </div>
+                <div>
+                  <h3>{{ t('report.security.policy') }}</h3>
+                  <p>{{ sec.privacyPolicy?.hasPolicy ? t('report.security.found') : t('report.security.missing') }}</p>
+                  <a v-if="sec.privacyPolicy?.url" :href="sec.privacyPolicy.url" target="_blank" rel="noopener noreferrer nofollow">{{ t('report.security.open') }}</a>
+                </div>
               </div>
-              <div class="issue-body">
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.explanation') }}:</span>
-                  <p>{{ item.explanation }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.business_impact') }}:</span>
-                  <p>{{ item.business_impact }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.recommendation') }}:</span>
-                  <p>{{ item.recommendation }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.resources') }}:</span>
-                  <p>{{ item.resources_needed }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.expected_result') }}:</span>
-                  <p class="expected-result">{{ item.expectedResult || item.expected_result || t('result.no_data.expected_result') }}</p>
-                </div>
-              </div>
-            </div>
+              <template v-if="sec.summary.recommendations?.length">
+                <h3 class="sub-h">{{ t('report.security.recs') }}</h3>
+                <ul class="recs"><li v-for="r in sec.summary.recommendations" :key="r">{{ r }}</li></ul>
+              </template>
+            </section>
+
+            <!-- План и прогноз -->
+            <section v-if="report && (report.prioritization || report.roadmap || report.forecast)" id="plan" class="sec">
+              <h2><img src="/landing/ai/icon-plan-240.webp" width="44" height="44" alt="" loading="lazy" />{{ t('report.sections.plan') }}</h2>
+              <template v-if="report.prioritization">
+                <h3 class="sub-h">{{ t('report.plan.priorities') }}</h3>
+                <p v-for="(p, i) in paragraphs(report.prioritization)" :key="'pr' + i" class="prose">{{ p }}</p>
+              </template>
+              <template v-if="report.roadmap">
+                <h3 class="sub-h">{{ t('report.plan.roadmap') }}</h3>
+                <p v-for="(p, i) in paragraphs(report.roadmap)" :key="'rm' + i" class="prose">{{ p }}</p>
+              </template>
+              <template v-if="report.forecast">
+                <h3 class="sub-h">{{ t('report.plan.forecast') }}</h3>
+                <dl v-if="typeof report.forecast === 'object'" class="forecast">
+                  <template v-for="f in forecastRows" :key="f.key"><dt>{{ t(`report.plan.${f.key}`) }}</dt><dd>{{ f.value }}</dd></template>
+                </dl>
+                <p v-else class="prose">{{ report.forecast }}</p>
+              </template>
+            </section>
+
+            <!-- Старый формат отчёта -->
+            <section v-if="!report && audit.recommendations?.length" class="sec">
+              <h2>{{ t('report.legacy') }}</h2>
+              <IssueCard v-for="(r, i) in audit.recommendations" :key="'lg' + i" :issue="{ key: priorityKey(r.priority), title: r.category, why: r.description, todo: r.suggestion }" />
+            </section>
           </div>
-
- 
-          <div v-if="reportData.technical_audit" class="card section-card">
-            <h3>{{ t('result.sections.technical_audit') }}</h3>
-            
-            <div class="metrics-grid">
-              <div v-for="metric in metricsList" :key="metric.key" class="metric-item">
-                <span class="metric-label">{{ t(`result.metrics.${metric.key}`) }}</span>
-                <span class="metric-value" :class="getScoreClass(audit.metrics?.[metric.key])">
-                  {{ audit.metrics?.[metric.key] ?? '—' }}
-                </span>
-                <span class="metric-norm">{{ t(`result.metrics_norm.${metric.key}`) }}</span>
-                <span class="metric-explanation">{{ t(`result.metrics_explanation.${metric.key}`) }}</span>
-              </div>
-            </div>
-
-            <div v-if="reportData.technical_audit.core_web_vitals" class="cweb-vitals">
-              <h4>{{ t('result.cweb_vitals') }}</h4>
-              <div class="cweb-grid">
-                <div 
-                  v-for="(value, key) in reportData.technical_audit.core_web_vitals" 
-                  :key="key" 
-                  class="cweb-item"
-                >
-                  <span class="label">{{ formatKey(key) }}</span>
-                  <span class="value">{{ value }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="reportData.technical_audit.issues?.length" class="issues-list">
-              <h4>{{ t('result.issues_and_solutions') }}</h4>
-              <div v-for="(issue, idx) in reportData.technical_audit.issues" :key="idx" class="issue-row">
-                <span class="problem">● {{ issue.problem }}</span>
-                <span class="solution">→ {{ issue.recommendation }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="reportData.seo_audit" class="card section-card">
-            <h3>{{ t('result.sections.seo_audit') }}</h3>
-            
-            <div v-if="reportData.seo_audit.status" class="status-badge" :class="getStatusClass(reportData.seo_audit.status)">
-              {{ reportData.seo_audit.status }}
-            </div>
-            
-            <div v-if="reportData.seo_audit.score !== undefined" class="seo-score-display">
-              SEO Score: <strong>{{ reportData.seo_audit.score }}/100</strong>
-            </div>
-
-            <div v-for="(item, idx) in reportData.seo_audit.issues" :key="idx" class="issue-card">
-              <div class="issue-header">
-                <span class="priority-badge" :class="getPriorityClass(item.priority)">
-                  {{ item.priority || t('result.priority.medium') }}
-                </span>
-                <h4 class="issue-title">{{ item.issue }}</h4>
-              </div>
-              <div class="issue-body">
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.explanation') }}:</span>
-                  <p>{{ item.explanation }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.business_impact') }}:</span>
-                  <p>{{ item.business_impact }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.recommendation') }}:</span>
-                  <p>{{ item.recommendation }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.resources') }}:</span>
-                  <p>{{ item.resources_needed }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.expected_result') }}:</span>
-                  <p class="expected-result">{{ item.expectedResult || item.expected_result || t('result.no_data.expected_result') }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. UX/UI АУДИТ -->
-          <div v-if="reportData.ux_ui_audit" class="card section-card">
-            <h3>{{ t('result.sections.ux_ui_audit') }}</h3>
-            
-            <div v-if="reportData.ux_ui_audit.status" class="status-badge" :class="getStatusClass(reportData.ux_ui_audit.status)">
-              {{ reportData.ux_ui_audit.status }}
-            </div>
-            
-            <div v-if="reportData.ux_ui_audit.score !== undefined" class="ux-score-display">
-              UX/UI Score: <strong>{{ reportData.ux_ui_audit.score }}/100</strong>
-            </div>
-
-            <div v-for="(item, idx) in reportData.ux_ui_audit.issues" :key="idx" class="issue-card">
-              <div class="issue-header">
-                <span class="priority-badge" :class="getPriorityClass(item.priority)">
-                  {{ item.priority || t('result.priority.medium') }}
-                </span>
-                <h4 class="issue-title">{{ item.issue }}</h4>
-              </div>
-              <div class="issue-body">
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.explanation') }}:</span>
-                  <p>{{ item.explanation }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.business_impact') }}:</span>
-                  <p>{{ item.business_impact }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.recommendation') }}:</span>
-                  <p>{{ item.recommendation }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.resources') }}:</span>
-                  <p>{{ item.resources_needed }}</p>
-                </div>
-                <div class="issue-block">
-                  <span class="issue-label">{{ t('result.issue_labels.expected_result') }}:</span>
-                  <p class="expected-result">{{ item.expectedResult || item.expected_result || t('result.no_data.expected_result') }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 5. ПРИОРИТИЗАЦИЯ -->
-          <div v-if="reportData.prioritization" class="card section-card">
-            <h3>{{ t('result.sections.prioritization') }}</h3>
-            
-            <template v-if="typeof reportData.prioritization === 'object' && !Array.isArray(reportData.prioritization)">
-              <div v-for="(items, category) in reportData.prioritization" :key="category" class="priority-category">
-                <h4 :class="getPriorityCategoryClass(category)">{{ translatePriorityCategory(category) }}</h4>
-                <ul v-if="Array.isArray(items)">
-                  <li v-for="(item, idx) in items" :key="idx">{{ item }}</li>
-                </ul>
-                <p v-else class="text-content">{{ items }}</p>
-              </div>
-            </template>
-            
-            <div v-else class="text-content">
-              <p>{{ reportData.prioritization }}</p>
-            </div>
-          </div>
-
-
-          <div v-if="reportData.roadmap" class="card section-card">
-            <h3>{{ t('result.sections.roadmap') }}</h3>
-            
-            <template v-if="typeof reportData.roadmap === 'object' && !Array.isArray(reportData.roadmap)">
-              <div v-for="(value, key) in reportData.roadmap" :key="key" class="roadmap-item">
-                <h4>{{ formatRoadmapKey(key) }}</h4>
-                <p>{{ value }}</p>
-              </div>
-            </template>
-            
-            <div v-else class="text-content">
-              <p>{{ reportData.roadmap }}</p>
-            </div>
-          </div>
-
-          <!-- 7. ПРОГНОЗ -->
-          <div v-if="reportData.forecast" class="card section-card">
-            <h3>{{ t('result.sections.forecast') }}</h3>
-            
-            <template v-if="typeof reportData.forecast === 'object'">
-              <div class="forecast-grid">
-                <div v-for="(value, key) in reportData.forecast" :key="key" class="forecast-item">
-                  <span class="label">{{ translateForecastKey(key) }}</span>
-                  <span class="value">
-                    <template v-if="typeof value === 'object'">
-                      {{ value.percentage || value.timeline || value.assumptions || JSON.stringify(value) }}
-                    </template>
-                    <template v-else>
-                      {{ value }}
-                    </template>
-                  </span>
-                </div>
-              </div>
-            </template>
-            
-            <div v-else class="text-content">
-              <p>{{ reportData.forecast }}</p>
-            </div>
-          </div>
-
-          <div v-if="reportData.security_audit" class="card section-card">
-            <h3>{{ t('result.sections.security') }}</h3>
-
-            <div class="security-summary" v-if="security.summary">
-              <div class="security-score">
-                <span class="score-label">{{ t('result.security.score') }}:</span>
-                <span class="score-value" :class="getScoreClass(security.summary.overallScore)">
-                  {{ security.summary.overallScore }}/100
-                </span>
-                <span class="status-badge" :class="securityStatusClass">
-                  {{ security.summary.status }}
-                </span>
-              </div>
-
-              <div v-if="security.summary.criticalIssues?.length" class="security-issues critical">
-                <h4>{{ t('result.security.critical') }}</h4>
-                <ul>
-                  <li v-for="issue in security.summary.criticalIssues" :key="issue">{{ issue }}</li>
-                </ul>
-              </div>
-
-              <div v-if="security.summary.recommendations?.length" class="security-recommendations">
-                <h4>{{ t('result.security.recommendations') }}</h4>
-                <ul>
-                  <li v-for="rec in security.summary.recommendations" :key="rec">{{ rec }}</li>
-                </ul>
-              </div>
-
-              <div class="security-details-grid">
-                <div class="security-item">
-                  <h4>SSL/HTTPS</h4>
-                  <p>{{ security.ssl?.isValid ? t('result.security.ssl_valid') : t('result.security.ssl_invalid') }}</p>
-                  <p v-if="security.ssl?.expiresIn != null">
-                    {{ t('result.security.expires_in', { days: security.ssl.expiresIn }) }}
-                  </p>
-                </div>
-
-                <div class="security-item" v-if="security.vulnerabilities">
-                  <h4>{{ t('result.security.headers_title') }}</h4>
-                  <p>{{ security.vulnerabilities.headers?.status || '—' }}</p>
-                  <p>Cookies: {{ security.vulnerabilities.cookies?.status || '—' }}</p>
-                  <p class="muted">{{ security.vulnerabilities.xss?.status }}</p>
-                  <p class="muted">SQL: {{ security.vulnerabilities.sql?.status || '—' }}</p>
-                </div>
-
-                <div class="security-item">
-                  <h4>{{ t('result.security.policy_title') }}</h4>
-                  <p>{{ security.privacyPolicy?.hasPolicy ? t('result.security.policy_found') : t('result.security.policy_missing') }}</p>
-                  <p v-if="security.privacyPolicy?.url">
-                    <a :href="security.privacyPolicy.url" target="_blank" rel="noopener noreferrer">{{ t('result.security.link') }}</a>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </template>
-
-        <!-- FALLBACK -->
-        <template v-else>
-          <div class="card section-card">
-            <h3>{{ t('result.sections.recommendations') }}</h3>
-            <div v-for="(rec, idx) in audit.recommendations" :key="idx" class="recommendation-item">
-              <span class="priority" :class="getPriorityClass(rec.priority)">{{ rec.priority }}</span>
-              <h4>{{ rec.category }}</h4>
-              <p>{{ rec.description }}</p>
-              <div class="suggestion">→ {{ rec.suggestion }}</div>
-            </div>
-          </div>
-        </template>
-
-        <div class="actions">
-          <router-link to="/dashboard" class="btn btn-primary">
-            {{ t('result.actions.to_dashboard') }}
-          </router-link>
-          <router-link to="/pricing" class="btn btn-outline">
-            {{ t('result.actions.refill_credits') }}
-          </router-link>
-          <button @click="downloadPDF" class="btn btn-secondary" v-if="reportData" :disabled="pdfLoading">
-            {{ pdfLoading ? '…' : t('result.actions.download_pdf') }}
-          </button>
         </div>
-        <p v-if="pdfError" class="form-message error">{{ pdfError }}</p>
       </div>
+    </template>
 
-      <div v-else class="not-found">
-        <p>{{ t('result.not_found') }}</p>
-        <router-link to="/dashboard" class="btn btn-primary">
-          {{ t('result.back') }}
-        </router-link>
-      </div>
+    <!-- Не найден -->
+    <div v-else class="state wrap">
+      <p>{{ t('report.notFound') }}</p>
+      <router-link :to="shared ? '/' : '/dashboard'" class="btn btn-line">{{ t('report.back') }}</router-link>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, h, defineComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
+import '../components/landing/ai.css'
 import { useStore } from '../store'
-import { downloadAuditPdf } from '../api'
-
-const store = useStore()
+import { downloadAuditPdf, downloadSharedPdf, apiErrorMessage } from '../api'
 
 const { t, locale } = useI18n()
 const route = useRoute()
+const store = useStore()
+
+const shared = computed(() => !!route.params.token)
 const audit = ref(null)
 const loading = ref(true)
-const pdfLoading = ref(false)
-const pdfError = ref('')
 const now = ref(Date.now())
-
 let pollTimer = null
 let clockTimer = null
 let unmounted = false
 
-const security = computed(() => reportData.value?.security_audit || {})
-const securityStatusClass = computed(() => {
-  const lvl = security.value.summary?.level
-  if (lvl) return { good: 'status-good', warning: 'status-warning', critical: 'status-critical' }[lvl] || 'status-neutral'
-  return getStatusClass(security.value.summary?.status)
+// ===== Данные =====
+const report = computed(() => {
+  const r = audit.value?.fullReport
+  return r && Object.keys(r).length ? r : null
 })
-
-// ===== Прогресс фонового анализа =====
-const progressSteps = computed(() => [
-  t('result.progress.steps.crawl'),
-  t('result.progress.steps.metrics'),
-  t('result.progress.steps.ai'),
-  t('result.progress.steps.report')
+const sec = computed(() => report.value?.security_audit || null)
+const domain = computed(() => (audit.value?.url || '').replace(/^https?:\/\//, '').replace(/\/$/, ''))
+const score = computed(() => (typeof audit.value?.score === 'number' ? Math.round(audit.value.score) : null))
+const ringLen = 2 * Math.PI * 60
+const dateLabel = computed(() => audit.value ? new Date(audit.value.createdAt).toLocaleDateString(locale.value === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null)
+const subs = computed(() => [
+  { key: 'ux', value: num(report.value?.ux_ui_audit?.score) },
+  { key: 'seo', value: num(report.value?.seo_audit?.score) },
+  { key: 'speed', value: num(audit.value?.metrics?.performance) },
+  { key: 'security', value: num(sec.value?.summary?.overallScore) }
 ])
+const meaning = computed(() => {
+  const s = score.value
+  return t(`report.meaning.${s >= 90 ? 'top' : s >= 75 ? 'good' : s >= 50 ? 'mid' : 'low'}`)
+})
+
+const str = v => (v == null ? '' : typeof v === 'string' ? v : typeof v === 'object' ? Object.values(v).map(str).filter(Boolean).join('\n\n') : String(v))
+const paragraphs = v => str(v).split(/\n{2,}|\n(?=\S)/).map(s => s.trim()).filter(Boolean)
+const priorityKey = p => { const s = String(p || '').toLowerCase(); return /crit|срочн|критич/.test(s) ? 'urgent' : /high|важн|высок/.test(s) ? 'important' : 'advice' }
+const toIssue = i => ({
+  key: priorityKey(i.priority), title: str(i.issue || i.problem), why: str(i.explanation), impact: str(i.business_impact),
+  todo: str(i.recommendation), resources: str(i.resources_needed), expected: str(i.expectedResult || i.expected_result)
+})
+const topIssues = computed(() => (report.value?.executive_summary?.top_5_critical_issues || report.value?.executive_summary?.top_7_critical_issues || []).map(toIssue))
+const techIssues = computed(() => (report.value?.technical_audit?.issues || []).map(i => ({ ...toIssue(i), key: 'advice' })))
+const auditBlocks = computed(() => [['seo', 'seo_audit', 'icon-seo'], ['ux', 'ux_ui_audit', 'icon-button']]
+  .filter(([, k]) => report.value?.[k])
+  .map(([key, k, icon]) => ({ id: key, key, icon, data: report.value[k], issues: (report.value[k].issues || []).map(toIssue) })))
+const forecastRows = computed(() => {
+  const f = report.value?.forecast || {}
+  return [['traffic', f.traffic_growth], ['conversion', f.conversion_growth], ['timeline', f.timeline]].filter(([, v]) => v).map(([key, v]) => ({ key, value: str(v) }))
+})
+
+// Метрики: значение, состояние относительно норм Google
+const parseMs = v => {
+  if (v == null) return null
+  const s = String(v).replace(',', '.').replace(/ /g, ' ')
+  const n = parseFloat(s)
+  if (!Number.isFinite(n)) return null
+  return /мс|ms/i.test(s) ? n : /\bс\b|s\b|сек/i.test(s) ? n * 1000 : n
+}
+const metricRows = computed(() => {
+  const m = audit.value?.metrics || {}
+  const none = v => v == null || v === 'нет данных' || v === ''
+  const scoreRow = (key, name) => ({ key, name, display: none(m[key]) ? '—' : `${m[key]}/100`, state: none(m[key]) ? 'none' : m[key] >= 90 ? 'good' : m[key] >= 50 ? 'mid' : 'bad', norm: t('report.norms.score') })
+  const timeRow = (key, name, good, poor) => {
+    const ms = none(m[key]) ? null : parseMs(m[key])
+    return { key, name, display: none(m[key]) ? '—' : String(m[key]), state: ms == null ? 'none' : ms <= good ? 'good' : ms <= poor ? 'mid' : 'bad', norm: t(`report.norms.${key}`) }
+  }
+  const cls = none(m.cls) ? null : parseFloat(String(m.cls).replace(',', '.'))
+  return [
+    scoreRow('performance', 'Performance'), scoreRow('accessibility', 'Accessibility'), scoreRow('bestPractices', 'Best Practices'), scoreRow('seo', 'SEO (Lighthouse)'),
+    timeRow('lcp', 'LCP', 2500, 4000),
+    { key: 'cls', name: 'CLS', display: none(m.cls) ? '—' : String(m.cls), state: cls == null ? 'none' : cls <= 0.1 ? 'good' : cls <= 0.25 ? 'mid' : 'bad', norm: t('report.norms.cls') },
+    timeRow('inp', 'INP', 200, 500), timeRow('ttfb', 'TTFB', 800, 1800), timeRow('fcp', 'FCP', 1800, 3000)
+  ]
+})
+
+const sections = computed(() => [
+  report.value && { id: 'summary', key: 'summary', icon: 'icon-score' },
+  { id: 'speed', key: 'speed', icon: 'icon-speed' },
+  ...auditBlocks.value.map(b => ({ id: b.id, key: b.key, icon: b.icon })),
+  sec.value?.summary && { id: 'security', key: 'security', icon: 'icon-security' },
+  report.value && (report.value.prioritization || report.value.roadmap || report.value.forecast) && { id: 'plan', key: 'plan', icon: 'icon-plan' }
+].filter(Boolean))
+
+// ===== Карточка проблемы =====
+const IssueCard = defineComponent({
+  props: { issue: { type: Object, required: true } },
+  setup(props) {
+    const open = ref(false)
+    return () => {
+      const i = props.issue
+      const details = [['why', i.why], ['impact', i.impact], ['todo', i.todo], ['resources', i.resources], ['expected', i.expected]].filter(([, v]) => v)
+      const hasMore = details.length > 1 || (details[0] && details[0][1].length > 240)
+      return h('article', { class: ['issue', `p-${i.key}`, { open: open.value }] }, [
+        h('p', { class: 'prio' }, t(`report.priority.${i.key}`)),
+        h('h3', { class: 'issue-title' }, i.title),
+        details.length ? h('div', { class: 'issue-body' }, (open.value ? details : details.slice(0, 1)).map(([k, v]) => h('div', { class: 'issue-part' }, [
+          h('p', { class: 'part-label' }, t(`report.labels.${k}`)),
+          h('p', { class: ['part-text', { clip: !open.value }] }, v)
+        ]))) : null,
+        hasMore ? h('button', { type: 'button', class: 'more', 'aria-expanded': String(open.value), onClick: () => { open.value = !open.value } }, open.value ? t('report.less') : t('report.more')) : null
+      ])
+    }
+  }
+})
+
+// ===== Оглавление: подсветка текущего раздела =====
+const activeSection = ref('summary')
+let tocObserver = null
+const watchSections = () => {
+  tocObserver?.disconnect()
+  if (typeof IntersectionObserver === 'undefined') return
+  tocObserver = new IntersectionObserver(entries => {
+    const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+    if (visible[0]) activeSection.value = visible[0].target.id
+  }, { rootMargin: '-20% 0px -70% 0px' })
+  setTimeout(() => sections.value.forEach(s => { const el = document.getElementById(s.id); if (el) tocObserver.observe(el) }), 0)
+}
+const goTo = id => {
+  const el = document.getElementById(id)
+  if (!el) return
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 16, behavior: smooth ? 'smooth' : 'auto' })
+  history.replaceState(null, '', `#${id}`)
+}
+
+// ===== Прогресс проверки =====
+const progressSteps = computed(() => ['crawl', 'metrics', 'ai', 'report'].map(k => t(`report.progress.steps.${k}`)))
 const elapsedSec = computed(() => audit.value ? Math.max(0, Math.round((now.value - new Date(audit.value.createdAt)) / 1000)) : 0)
-// Примерная стадия по прошедшему времени (сервер не отдаёт этапы)
-const progressIndex = computed(() => {
-  const s = elapsedSec.value
-  if (s < 20) return 0
-  if (s < 60) return 1
-  if (s < 240) return 2
-  return 3
-})
-const elapsedLabel = computed(() => {
-  const s = elapsedSec.value
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-})
+const progressIndex = computed(() => { const s = elapsedSec.value; return s < 20 ? 0 : s < 60 ? 1 : s < 240 ? 2 : 3 })
+const elapsedLabel = computed(() => `${Math.floor(elapsedSec.value / 60)}:${String(elapsedSec.value % 60).padStart(2, '0')}`)
 const failedReason = computed(() => {
-  const code = audit.value?.errorCode
-  const key = `result.failed.reasons.${code}`
+  const key = `report.failed.reasons.${audit.value?.errorCode}`
   const msg = t(key)
-  return msg !== key ? msg : t('result.failed.reasons.internal')
+  return msg !== key ? msg : t('report.failed.reasons.internal')
 })
 
-const reportData = computed(() => {
-  if (!audit.value) return null
-  if (audit.value.fullReport && Object.keys(audit.value.fullReport).length > 0) {
-    return audit.value.fullReport
-  }
-  return null
-})
-
-const getExecutiveSummaryIssues = () => {
-  if (!reportData.value?.executive_summary) return []
-  const summary = reportData.value.executive_summary
-  return summary.top_5_critical_issues || summary.top_7_critical_issues || []
-}
-
-const formatKey = (key) => key.toUpperCase()
-
-const formatRoadmapKey = (key) => {
-  const translations = {
-    week_1: t('result.roadmap.week_1'),
-    week_2: t('result.roadmap.week_2'),
-    week_3: t('result.roadmap.week_3'),
-    month_1: t('result.roadmap.month_1'),
-    month_2: t('result.roadmap.month_2'),
-    month_3: t('result.roadmap.month_3'),
-    quarter_1: t('result.roadmap.quarter_1'),
-    quarter_2: t('result.roadmap.quarter_2')
-  }
-  return translations[key] || key.replace(/_/g, ' ').toUpperCase()
-}
-
-const translatePriorityCategory = (category) => {
-  const translations = {
-    critical: t('result.priority.critical'),
-    high: t('result.priority.high'),
-    medium: t('result.priority.medium'),
-    low: t('result.priority.low')
-  }
-  return translations[category.toLowerCase()] || category
-}
-
-const translateForecastKey = (key) => {
-  const translations = {
-    traffic_growth: t('result.forecast_labels.traffic_growth'),
-    conversion_growth: t('result.forecast_labels.conversion_growth'),
-    timeline: t('result.forecast_labels.timeline')
-  }
-  return translations[key] || key.replace(/_/g, ' ').toUpperCase()
-}
-
-const getPriorityClass = (priority) => {
-  if (!priority) return 'medium'
-  const lower = String(priority).toLowerCase()
-  if (lower.includes('critical') || lower.includes('критич')) return 'critical'
-  if (lower.includes('high') || lower.includes('высок')) return 'high'
-  if (lower.includes('medium') || lower.includes('сред')) return 'medium'
-  if (lower.includes('low') || lower.includes('низк')) return 'low'
-  return 'medium'
-}
-
-const getStatusClass = (status) => {
-  if (!status) return ''
-  const lower = String(status).toLowerCase()
-  if (lower.includes('критич') || lower.includes('critical')) return 'status-critical'
-  if (lower.includes('требует') || lower.includes('наруш') || lower.includes('низк') || lower.includes('requires')) return 'status-warning'
-  if (lower.includes('отлично') || lower.includes('good') || lower.includes('хорош') || lower.includes('excellent')) return 'status-good'
-  if (lower.includes('оптимиз') || lower.includes('optimization')) return 'status-warning'
-  return 'status-neutral'
-}
-
-const getPriorityCategoryClass = (category) => {
-  const lower = String(category).toLowerCase()
-  if (lower.includes('critical')) return 'priority-critical'
-  if (lower.includes('high')) return 'priority-high'
-  if (lower.includes('medium')) return 'priority-medium'
-  if (lower.includes('low')) return 'priority-low'
-  return ''
-}
-
-const getScoreClass = (score) => {
-  if (score === undefined || score === null || score === 'нет данных') return ''
-  const numScore = typeof score === 'string' ? parseFloat(score) : score
-  if (isNaN(numScore)) return ''
-  if (numScore >= 90) return 'good'
-  if (numScore >= 50) return 'medium'
-  return 'bad'
-}
-
-const metricsList = [
-  { key: 'performance' },
-  { key: 'accessibility' },
-  { key: 'bestPractices' },
-  { key: 'seo' },
-  { key: 'lcp' },
-  { key: 'cls' },
-  { key: 'ttfb' },
-  { key: 'inp' }
-]
-
-const stopPolling = () => {
-  clearTimeout(pollTimer)
-  clearInterval(clockTimer)
-  clockTimer = null
-}
-
-// Пока аудит в работе — опрашиваем сервер каждые 4 секунды
+const stopPolling = () => { clearTimeout(pollTimer); clearInterval(clockTimer); clockTimer = null }
 const schedulePoll = () => {
   clearTimeout(pollTimer)
-  if (unmounted || audit.value?.status !== 'processing') {
-    stopPolling()
-    return
-  }
+  if (unmounted || audit.value?.status !== 'processing') { stopPolling(); return }
   if (!clockTimer) clockTimer = setInterval(() => { now.value = Date.now() }, 1000)
-  pollTimer = setTimeout(() => fetchAudit({ silent: true }), 4000)
+  pollTimer = setTimeout(() => load({ silent: true }), 4000)
 }
 
-const fetchAudit = async ({ silent = false } = {}) => {
-  const id = route.params.id
+const load = async ({ silent = false } = {}) => {
   if (!silent) loading.value = true
   try {
-    const res = await axios.get(`/api/audit/${id}`)
-    if (id !== route.params.id) return
+    const res = shared.value
+      ? await axios.get(`/api/audit/shared/${encodeURIComponent(route.params.token)}`)
+      : await axios.get(`/api/audit/${route.params.id}`)
     const wasProcessing = audit.value?.status === 'processing'
     audit.value = res.data
-    if (wasProcessing && res.data.status !== 'processing') store.fetchProfile().catch(() => {})
+    if (res.data.shareToken) shareUrl.value = `${window.location.origin}/r/${res.data.shareToken}`
+    if (wasProcessing && res.data.status !== 'processing' && !shared.value) store.fetchProfile().catch(() => {})
   } catch (err) {
-    // При сетевой ошибке во время опроса не теряем уже загруженные данные
     if (!silent || err.response?.status === 404) audit.value = null
   } finally {
     loading.value = false
     schedulePoll()
+    if (audit.value?.status === 'done' || audit.value?.status === undefined) watchSections()
   }
 }
 
-const downloadPDF = async () => {
+// ===== PDF и ссылка =====
+const pdfLoading = ref(false)
+const pdfError = ref('')
+const downloadPdf = async () => {
   pdfLoading.value = true
   pdfError.value = ''
   try {
-    await downloadAuditPdf(audit.value._id, locale.value)
+    if (shared.value) await downloadSharedPdf(route.params.token, locale.value)
+    else await downloadAuditPdf(audit.value._id, locale.value)
   } catch {
-    pdfError.value = t('result.pdf_error')
+    pdfError.value = t('report.pdfError')
   } finally {
     pdfLoading.value = false
   }
 }
 
-onMounted(() => fetchAudit())
+const shareUrl = ref('')
+const shareLoading = ref(false)
+const shareCopied = ref(false)
+const shareMsg = ref('')
+const share = async () => {
+  shareLoading.value = true
+  shareMsg.value = ''
+  try {
+    const res = await axios.post(`/api/audit/${audit.value._id}/share`)
+    shareUrl.value = `${window.location.origin}/r/${res.data.token}`
+    try { await navigator.clipboard.writeText(shareUrl.value); shareCopied.value = true } catch { shareCopied.value = false }
+  } catch (err) {
+    shareMsg.value = `${t('report.shareError')} ${apiErrorMessage(err, t)}`
+  } finally {
+    shareLoading.value = false
+  }
+}
+const revoke = async () => {
+  try {
+    await axios.delete(`/api/audit/${audit.value._id}/share`)
+    shareUrl.value = ''
+    shareCopied.value = false
+    shareMsg.value = t('report.shareRevoked')
+  } catch (err) {
+    shareMsg.value = apiErrorMessage(err, t)
+  }
+}
 
-onUnmounted(() => {
-  unmounted = true
-  stopPolling()
-})
-
-watch(() => route.params.id, (id) => {
-  if (!id) return
-  stopPolling()
-  audit.value = null
-  fetchAudit()
-})
+onMounted(() => load())
+onUnmounted(() => { unmounted = true; stopPolling(); tocObserver?.disconnect() })
+watch(() => [route.params.id, route.params.token], () => { stopPolling(); audit.value = null; shareUrl.value = ''; load() })
 </script>
 
-<style lang="scss" scoped>
-// ===== ОСНОВНЫЕ СТИЛИ =====
-.result { padding: 40px 0; }
-
-// ===== ХЕДЕР =====
-.result-header { 
-  text-align: center; 
-  margin-bottom: 32px;
+<style scoped>
+.report-page { min-height: 100vh; background: var(--mist);
+  /* фирменные шрифты с подменой (swap): страница рисуется JS, optional оставил бы запасной */
+  --head: 'Unbounded Swap', 'Unbounded Fallback', system-ui, sans-serif;
+  --text: 'Golos Text Swap', 'Golos Fallback', system-ui, sans-serif;
 }
+.tnum { font-variant-numeric: tabular-nums; }
 
-// ===== ИНДИКАТОР ЯЗЫКА =====
-.language-indicator {
-  margin-top: 12px;
-  padding: 8px 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  
-  .label {
-    color: #636e72;
-    font-weight: 500;
-  }
-  
-  .lang-badge {
-    font-weight: 600;
-  }
-  
-  .translated-note {
-    color: #636e72;
-    font-size: 0.75rem;
-  }
+/* Верхняя панель */
+.bar { background: var(--night); border-bottom: 1px solid #1d2140; }
+.bar-row { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.logo { font: 700 16px/1 var(--head); color: var(--white); text-decoration: none; }
+.bar-link { color: var(--on-dark-2); text-decoration: none; font-size: 16px; }
+.bar-link:hover { color: var(--white); }
+
+/* Состояния */
+.state { padding: 96px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; color: var(--ink-2); }
+.state-card { background: radial-gradient(120% 90% at 70% 0%, #1b1d7a 0%, var(--night) 62%); color: var(--on-dark); padding: clamp(64px, 10vw, 120px) 0; min-height: calc(100vh - 64px); }
+.narrow { max-width: 720px; }
+.state-card h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.1; letter-spacing: -0.03em; margin: 22px 0 8px; }
+.domain-sm { color: var(--on-dark-2); margin-bottom: 26px; overflow-wrap: anywhere; }
+.on-dark { color: var(--on-dark); margin-bottom: 12px; }
+.muted-dark { color: var(--on-dark-2); font-size: 15px; margin-top: 8px; }
+.refund { color: #ffb4a6; font-weight: 600; margin-bottom: 26px; }
+.progress { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
+.progress li { position: relative; padding-left: 28px; color: #6f74a8; }
+.progress li::before { content: ''; position: absolute; left: 4px; top: 8px; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
+.progress li.done { color: var(--on-dark-2); }
+.progress li.done::before { background: var(--ultra-light, #8f8ff7); box-shadow: none; }
+.progress li.active { color: var(--white); font-weight: 600; }
+.progress li.active::before { background: var(--coral); box-shadow: 0 0 12px rgba(255, 90, 60, 0.8); }
+.spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(143, 143, 247, 0.3); border-top-color: #8f8ff7; animation: spin 0.9s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Обложка */
+.cover { position: relative; overflow: hidden; background: var(--night); color: var(--on-dark); }
+.cover-media { position: absolute; inset: 0 0 0 auto; width: 58%; }
+.cover-media img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; display: block; opacity: 0.55; }
+.cover::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--night) 34%, rgba(11, 13, 26, 0.55) 60%, rgba(11, 13, 26, 0.2) 100%); }
+.cover-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 48px; align-items: center; padding-top: clamp(48px, 7vw, 88px); padding-bottom: clamp(48px, 7vw, 88px); }
+.kicker { color: var(--on-dark-2); font-size: 16px; }
+.cover h1 { font-size: clamp(30px, 4.6vw, 58px); line-height: 1.04; letter-spacing: -0.035em; margin: 10px 0 12px; color: var(--white); overflow-wrap: anywhere; }
+.date { color: var(--on-dark-2); }
+.shared-note { color: var(--on-dark-2); font-size: 14px; margin-top: 6px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 30px; }
+.btn-glass { background: rgba(255, 255, 255, 0.08); color: var(--white); box-shadow: inset 0 0 0 1.5px rgba(185, 189, 227, 0.4); }
+.btn-glass:hover { background: rgba(255, 255, 255, 0.16); }
+.btn:disabled { opacity: 0.6; cursor: wait; }
+.msg { margin-top: 12px; color: var(--on-dark-2); font-size: 15px; }
+.msg.err { color: #ffb4a6; }
+.share-box { margin-top: 16px; display: grid; gap: 8px; max-width: 520px; }
+.share-box label { color: var(--on-dark-2); font-size: 14px; }
+.share-box input { height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, 0.95); color: var(--ink); font: 400 15px/1 var(--text); }
+.link-btn { justify-self: start; background: none; border: 0; padding: 4px 0; color: var(--on-dark-2); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
+
+/* Карточка оценки — «стекло» */
+.score-card { padding: 28px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(185, 189, 227, 0.22), 0 30px 60px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); }
+.ring { position: relative; width: 150px; height: 150px; margin: 0 auto 22px; }
+.ring svg { width: 100%; height: 100%; display: block; }
+.ring-track { fill: none; stroke: rgba(185, 189, 227, 0.18); stroke-width: 10; }
+.ring-arc { fill: none; stroke: #8f8ff7; stroke-width: 10; stroke-linecap: round; }
+.ring-num { position: absolute; inset: 0; display: grid; place-items: center; font: 700 44px/1 var(--head); color: var(--white); letter-spacing: -0.03em; padding-bottom: 14px; }
+.ring-of { position: absolute; left: 0; right: 0; top: 64%; text-align: center; color: var(--on-dark-2); font-size: 13px; }
+.subs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.subs li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 30px; gap: 12px; align-items: center; font-size: 15px; }
+.sub-label { color: var(--on-dark-2); }
+.sub-bar { height: 6px; border-radius: 3px; background: rgba(185, 189, 227, 0.18); overflow: hidden; }
+.sub-bar span { display: block; height: 100%; background: #8f8ff7; border-radius: 3px; }
+.sub-val { text-align: right; font-weight: 600; color: var(--white); }
+.meaning { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(185, 189, 227, 0.2); color: var(--white); }
+
+/* Тело отчёта */
+.body { padding: clamp(36px, 5vw, 64px) 0 96px; }
+.body-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; align-items: start; }
+.toc { position: sticky; top: 24px; display: grid; gap: 4px; }
+.toc a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; color: var(--ink-2); text-decoration: none; font-size: 15px; }
+.toc a:hover { background: #fff; }
+.toc a.active { background: #fff; color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.toc img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.content { display: grid; gap: 28px; }
+.sec { background: #fff; border-radius: 28px; padding: clamp(24px, 3.5vw, 40px); box-shadow: inset 0 0 0 1px var(--line); scroll-margin-top: 16px; }
+.sec h2 { display: flex; align-items: center; gap: 14px; font-size: clamp(24px, 2.6vw, 32px); margin-bottom: 20px; }
+.sec h2 img { width: 44px; height: 44px; object-fit: contain; flex: none; }
+.sub-h { font-size: 18px; margin: 28px 0 14px; }
+.prose { color: var(--ink-2); max-width: 72ch; margin-bottom: 14px; }
+.note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+.status-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--ink-2); margin-bottom: 18px; }
+.pill { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--night); color: var(--white); font-weight: 600; font-size: 15px; }
+
+/* Метрики */
+.metrics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.metrics li { display: grid; gap: 2px; padding: 16px 18px; border-radius: 18px; background: var(--mist); }
+.m-name { font-size: 14px; color: var(--muted); }
+.m-val { font: 700 24px/1.2 var(--head); letter-spacing: -0.02em; color: var(--ink); }
+.m-state { font-size: 14px; font-weight: 600; }
+.m-norm { font-size: 13px; color: var(--muted); }
+.m-good .m-state { color: var(--ultra); }
+.m-mid .m-state { color: #b4451f; }
+.m-bad .m-state { color: var(--coral-ink); }
+.m-bad { box-shadow: inset 3px 0 0 var(--coral); }
+.m-none .m-state { color: var(--muted); }
+
+/* Безопасность */
+.sec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.sec-grid > div { padding: 18px; border-radius: 18px; background: var(--mist); }
+.sec-grid h3 { font-size: 16px; margin-bottom: 8px; }
+.sec-grid p { color: var(--ink-2); font-size: 15px; }
+.sec-grid a { color: var(--ultra); font-size: 15px; }
+.muted { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.recs { margin: 0; padding-left: 20px; color: var(--ink-2); }
+.recs li { margin: 6px 0; }
+.forecast { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px 20px; margin: 0; }
+.forecast dt { color: var(--muted); }
+.forecast dd { margin: 0; color: var(--ink-2); }
+
+@media (max-width: 980px) {
+  .cover-grid { grid-template-columns: 1fr; gap: 32px; }
+  .cover-media { width: 100%; }
+  .cover::after { background: linear-gradient(180deg, rgba(11, 13, 26, 0.55) 0%, var(--night) 55%); }
+  .body-grid { grid-template-columns: 1fr; gap: 20px; }
+  .toc { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; margin: 0 calc(-1 * max(24px, 4vw)); padding-left: max(24px, 4vw); background: var(--mist); scrollbar-width: none; }
+  .toc a { flex: none; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+  .metrics, .sec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-// ===== СПИННЕР =====
-.spinner {
-  width: 40px;
-  height: 40px;
-  margin: 0 auto 16px;
-  border: 4px solid #f8f9fa;
-  border-top: 4px solid #6c5ce7;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
+@media (max-width: 560px) {
+  .metrics, .sec-grid { grid-template-columns: 1fr; }
+  .subs li { grid-template-columns: 96px minmax(0, 1fr) 28px; }
+  .forecast { grid-template-columns: 1fr; gap: 4px; }
+  .forecast dd { margin-bottom: 10px; }
 }
+</style>
 
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-// ===== ОСТАЛЬНЫЕ СТИЛИ =====
-.score-big { 
-  font-size: 4rem; 
-  font-weight: 800; 
-  color: #6c5ce7; 
-}
-
-.score-total { 
-  font-size: 1.8rem; 
-  color: #636e72; 
-}
-
-.section-card { margin-bottom: 24px; }
-
-.overall-assessment {
-  padding: 12px 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-  margin-bottom: 16px;
-}
-.overall-assessment p {
-  font-size: 0.95rem;
-  line-height: 1.7;
-  color: #1a1a2e;
-  margin: 0;
-}
-
-.text-content {
-  padding: 12px 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-}
-.text-content p {
-  font-size: 0.95rem;
-  line-height: 1.7;
-  color: #1a1a2e;
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-.status-badge {
-  display: inline-block;
-  padding: 4px 16px;
-  border-radius: 20px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-.status-badge.status-critical { background: #ff6b6b; color: white; }
-.status-badge.status-warning { background: #feca57; color: #333; }
-.status-badge.status-good { background: #00b894; color: white; }
-.status-badge.status-neutral { background: #dfe6e9; color: #333; }
-
-.seo-score-display, .ux-score-display {
-  font-size: 1rem;
-  margin-bottom: 16px;
-  padding: 8px 12px;
-  background: #f8f9fa;
-  border-radius: 6px;
-}
-.seo-score-display strong, .ux-score-display strong {
-  color: #6c5ce7;
-  font-size: 1.2rem;
-}
-
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.metric-item {
-  text-align: center;
-  padding: 12px 8px;
-  background: #f8f9fa;
-  border-radius: 8px;
-}
-.metric-item .metric-label {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #636e72;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.metric-item .metric-value {
-  display: block;
-  font-weight: 700;
-  font-size: 1.4rem;
-  margin: 4px 0;
-}
-.metric-item .metric-value.good { color: #00b894; }
-.metric-item .metric-value.medium { color: #feca57; }
-.metric-item .metric-value.bad { color: #ff6b6b; }
-.metric-item .metric-norm {
-  display: block;
-  font-size: 0.65rem;
-  color: #636e72;
-  font-weight: 500;
-}
-.metric-item .metric-explanation {
-  display: block;
-  font-size: 0.75rem;
-  color: #636e72;
-  margin-top: 4px;
-  line-height: 1.4;
-}
-
-.cweb-vitals { margin-bottom: 16px; }
-.cweb-vitals h4 { font-size: 0.9rem; margin-bottom: 8px; color: #636e72; }
-.cweb-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-.cweb-item {
-  background: #f8f9fa;
-  padding: 8px 12px;
-  border-radius: 6px;
-  text-align: center;
-}
-.cweb-item .label { font-weight: 600; display: block; font-size: 0.9rem; color: #636e72; text-transform: uppercase; }
-.cweb-item .value { font-size: 1rem; }
-
-.issue-card {
-  background: #f8f9fa;
-  border-radius: 12px;
-  padding: 16px 20px;
-  margin-bottom: 16px;
-  border-left: 4px solid #6c5ce7;
-}
-.issue-card .issue-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.issue-card .issue-header .priority-badge {
-  display: inline-block;
-  padding: 2px 12px;
-  border-radius: 12px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-.issue-card .issue-header .priority-badge.critical { background: #ff6b6b; color: white; }
-.issue-card .issue-header .priority-badge.high { background: #feca57; color: #333; }
-.issue-card .issue-header .priority-badge.medium { background: #ffd93d; color: #333; }
-.issue-card .issue-header .priority-badge.low { background: #6bcb77; color: white; }
-.issue-card .issue-header .issue-title { font-size: 1rem; font-weight: 600; margin: 0; color: #1a1a2e; }
-.issue-card .issue-body .issue-block { margin-top: 8px; }
-.issue-card .issue-body .issue-block .issue-label {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #636e72;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 2px;
-}
-.issue-card .issue-body .issue-block p {
-  font-size: 0.95rem;
-  color: #1a1a2e;
-  margin: 0;
-  line-height: 1.6;
-}
-.issue-card .issue-body .issue-block .expected-result { color: #00b894; font-weight: 500; }
-
-.issues-list { margin-top: 12px; }
-.issues-list h4 { font-size: 0.9rem; margin-bottom: 12px; color: #636e72; }
-.issue-row {
-  padding: 8px 0;
-  border-bottom: 1px solid #f0f0f0;
-}
-.issue-row .problem { color: #ff6b6b; font-weight: 500; display: block; }
-.issue-row .solution { color: #6c5ce7; font-size: 0.9rem; display: block; padding-left: 16px; }
-
-.priority-category {
-  margin-bottom: 16px;
-  h4 {
-    font-size: 0.9rem;
-    font-weight: 600;
-    margin-bottom: 8px;
-  }
-  h4.priority-critical { color: #ff6b6b; }
-  h4.priority-high { color: #feca57; }
-  h4.priority-medium { color: #ffd93d; }
-  h4.priority-low { color: #6bcb77; }
-  ul {
-    margin: 0;
-    padding-left: 20px;
-    li {
-      margin-bottom: 4px;
-      font-size: 0.95rem;
-    }
-  }
-}
-
-.roadmap-item {
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-  h4 {
-    font-size: 0.9rem;
-    font-weight: 600;
-    margin: 0 0 8px 0;
-    color: #6c5ce7;
-  }
-  p {
-    margin: 0;
-    font-size: 0.95rem;
-    line-height: 1.6;
-  }
-}
-
-.forecast-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-}
-.forecast-item {
-  text-align: center;
-  padding: 12px;
-  background: #f8f9fa;
-  border-radius: 8px;
-}
-.forecast-item .label { display: block; font-size: 0.7rem; font-weight: 700; color: #636e72; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
-.forecast-item .value { display: block; font-weight: 600; }
-
-.actions { display: flex; gap: 16px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
-.loading { text-align: center; padding: 60px 0; font-size: 1.2rem; color: #636e72; }
-.not-found { text-align: center; padding: 60px 0; }
-
-.recommendation-item {
-  border-left: 4px solid #6c5ce7;
-  padding: 12px 16px;
-  background: #f8f9fa;
-  margin-bottom: 12px;
-  border-radius: 0 12px 12px 0;
-}
-.recommendation-item .priority {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-.recommendation-item .priority.high { background: #ff6b6b; color: white; }
-.recommendation-item .priority.medium { background: #feca57; color: #333; }
-.recommendation-item .priority.low { background: #6bcb77; color: white; }
-.recommendation-item .suggestion {
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: white;
-  border-radius: 6px;
-  border: 1px solid #e9ecef;
-}
-
-// ===== СТИЛИ ДЛЯ БЕЗОПАСНОСТИ =====
-.security-summary {
-  .security-score {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-    padding: 12px 16px;
-    background: #f8f9fa;
-    border-radius: 8px;
-
-    .score-label {
-      font-weight: 600;
-      color: #636e72;
-    }
-    .score-value {
-      font-size: 1.4rem;
-      font-weight: 700;
-      
-      &.good { color: #00b894; }
-      &.medium { color: #feca57; }
-      &.bad { color: #ff6b6b; }
-    }
-  }
-
-  .security-issues.critical {
-    margin-bottom: 16px;
-    padding: 12px 16px;
-    background: #fff5f5;
-    border-radius: 8px;
-    border-left: 4px solid #ff6b6b;
-
-    h4 {
-      color: #ff6b6b;
-      font-size: 0.9rem;
-      margin-bottom: 8px;
-    }
-    ul {
-      margin: 0;
-      padding-left: 20px;
-      li {
-        color: #c0392b;
-        font-size: 0.9rem;
-        margin-bottom: 4px;
-      }
-    }
-  }
-
-  .security-recommendations {
-    margin-bottom: 16px;
-    padding: 12px 16px;
-    background: #f0faf8;
-    border-radius: 8px;
-    border-left: 4px solid #00b894;
-
-    h4 {
-      color: #00b894;
-      font-size: 0.9rem;
-      margin-bottom: 8px;
-    }
-    ul {
-      margin: 0;
-      padding-left: 20px;
-      li {
-        color: #1a1a2e;
-        font-size: 0.9rem;
-        margin-bottom: 4px;
-      }
-    }
-  }
-
-  .security-details-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-
-    .security-item {
-      padding: 12px 16px;
-      background: #f8f9fa;
-      border-radius: 8px;
-
-      h4 {
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: #636e72;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 8px;
-      }
-      p {
-        font-size: 0.9rem;
-        color: #1a1a2e;
-        margin: 4px 0;
-      }
-      a {
-        color: #6c5ce7;
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
-    }
-  }
-}
-
-// ===== АДАПТИВ =====
-@media (max-width: 1024px) {
-  .metrics-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .forecast-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .security-details-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .card {
-    padding: 14px;
-  }
-  .result {
-    padding: 20px 12px;
-  }
-  .result-header {
-    margin-bottom: 20px;
-  }
-  .score-big {
-    font-size: 2.8rem;
-  }
-  .score-total {
-    font-size: 1.4rem;
-  }
-  .metrics-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .metric-item {
-    padding: 8px 6px;
-  }
-  .metric-item .metric-value {
-    font-size: 1.1rem;
-  }
-  .metric-item .metric-explanation {
-    font-size: 0.65rem;
-  }
-  .cweb-grid {
-    grid-template-columns: 1fr;
-  }
-  .forecast-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .issue-card {
-    padding: 12px 14px;
-  }
-  .issue-card .issue-header .issue-title {
-    font-size: 0.9rem;
-  }
-  .issue-card .issue-body .issue-block p {
-    font-size: 0.85rem;
-  }
-  .seo-score-display,
-  .ux-score-display {
-    font-size: 0.9rem;
-    padding: 6px 10px;
-  }
-  .actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .actions .btn {
-    width: 100%;
-    text-align: center;
-  }
-  .security-details-grid {
-    grid-template-columns: 1fr;
-  }
-  .security-summary .security-score {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-    .security-details-grid {
-    grid-template-columns: repeat(1,1fr)!important;
-  }
-}
-
-@media (max-width: 480px) {
-  .result {
-    padding: 12px 8px;
-  }
-  .score-big {
-    font-size: 2.2rem;
-  }
-  .score-total {
-    font-size: 1.1rem;
-  }
-  .metrics-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .metric-item {
-    padding: 6px 4px;
-  }
-  .metric-item .metric-label {
-    font-size: 0.6rem;
-  }
-  .metric-item .metric-value {
-    font-size: 0.95rem;
-  }
-  .metric-item .metric-norm {
-    font-size: 0.55rem;
-  }
-  .metric-item .metric-explanation {
-    font-size: 0.6rem;
-    margin-top: 2px;
-  }
-  .issue-card {
-    padding: 10px 12px;
-  }
-  .issue-card .issue-header {
-    gap: 8px;
-  }
-  .issue-card .issue-header .issue-title {
-    font-size: 0.8rem;
-  }
-  .issue-card .issue-body .issue-block p {
-    font-size: 0.8rem;
-  }
-  .issue-card .issue-body .issue-block .issue-label {
-    font-size: 0.6rem;
-  }
-  .text-content p,
-  .overall-assessment p {
-    font-size: 0.85rem;
-  }
-  .status-badge {
-    font-size: 0.7rem;
-    padding: 2px 12px;
-  }
-  .forecast-item {
-    padding: 10px 8px;
-  }
-  .forecast-item .label {
-    font-size: 0.65rem;
-  }
-  .forecast-item .value {
-    font-size: 0.85rem;
-  }
-  .section-card {
-    margin-bottom: 16px;
-  }
-  .loading,
-  .not-found {
-    font-size: 1rem;
-    padding: 40px 0;
-  }
-  .security-details-grid {
-    grid-template-columns: repeat(1,1fr)!important;
-  }
-}
-
-@media (max-width: 360px) {
-  .metrics-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .score-big {
-    font-size: 1.8rem;
-  }
-  .score-total {
-    font-size: 0.9rem;
-  }
-  .issue-card .issue-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-}
-
-.progress-card {
-  max-width: 640px;
-  margin: 40px auto;
-  text-align: center;
-
-  h2 { margin: 16px 0 8px; }
-  .audit-url { display: inline-block; margin-bottom: 20px; word-break: break-all; }
-  .spinner { margin: 0 auto; }
-
-  .progress-steps {
-    list-style: none;
-    padding: 0;
-    margin: 0 auto 16px;
-    text-align: left;
-    display: inline-block;
-
-    li {
-      padding: 6px 0 6px 28px;
-      position: relative;
-      color: #b2bec3;
-
-      &::before { content: '○'; position: absolute; left: 4px; }
-      &.done { color: #00b894; &::before { content: '✓'; } }
-      &.active { color: #2d3436; font-weight: 600; &::before { content: '●'; color: #6c5ce7; } }
-    }
-  }
-
-  .progress-time { color: #636e72; font-variant-numeric: tabular-nums; }
-  .refund-note { color: #00b894; font-weight: 600; margin: 12px 0 20px; }
-
-  &.failed h2 { color: #d63031; }
-}
-
-.muted { color: #636e72; font-size: 0.9em; }
+<style>
+/* Карточка проблемы (render-функция, поэтому без scoped) */
+.report-page .issue { position: relative; padding: 18px 20px 18px 24px; border-radius: 18px; background: var(--mist); margin-bottom: 12px; }
+.report-page .issue::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--prio); }
+.report-page .issue.p-urgent { --prio: #ff5a3c; --prio-ink: #c8331a; }
+.report-page .issue.p-important { --prio: #ff9b85; --prio-ink: #b4451f; }
+.report-page .issue.p-advice { --prio: #8f8ff7; --prio-ink: #2f2fe4; }
+.report-page .prio { font-size: 13px; font-weight: 600; color: var(--prio-ink); margin-bottom: 4px; }
+.report-page .issue-title { font: 500 18px/1.35 var(--head); letter-spacing: -0.01em; color: var(--ink); margin: 0; }
+.report-page .issue-body { display: grid; gap: 12px; margin-top: 12px; }
+.report-page .part-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.report-page .part-text { color: var(--ink-2); font-size: 16px; white-space: pre-line; max-width: 72ch; }
+.report-page .part-text.clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.report-page .more { margin-top: 10px; background: none; border: 0; padding: 4px 0; color: var(--ultra); font: 600 15px/1 var(--text); cursor: pointer; }
+.report-page .more:hover { text-decoration: underline; }
 </style>

@@ -49,7 +49,11 @@ const pay = async (plan) => {
 </script>
 
 <style scoped>
-.pricing-page { padding: clamp(48px, 7vw, 96px) 0; min-height: 70vh; }
+.pricing-page { padding: clamp(48px, 7vw, 96px) 0; min-height: 70vh;
+  /* фирменные шрифты с подменой (swap): страница рисуется JS, optional оставил бы запасной */
+  --head: 'Unbounded Swap', 'Unbounded Fallback', system-ui, sans-serif;
+  --text: 'Golos Text Swap', 'Golos Fallback', system-ui, sans-serif;
+}
 h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; }
 .sub { color: var(--ink-2); margin: 14px 0 36px; max-width: 46ch; }
 .pay-error { margin: 0 0 20px; padding: 14px 18px; border-radius: 14px; background: #fff1ee; color: var(--coral-ink); }

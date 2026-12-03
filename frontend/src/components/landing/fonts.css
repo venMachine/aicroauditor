@@ -57,3 +57,62 @@
   font-weight: 600;
   src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-600-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-600-normal.woff) format('woff');
 }
+
+/* Те же файлы под отдельными именами с font-display: swap — для внутренних страниц (отчёт, цены),
+   где важнее фирменный шрифт, чем нулевой сдвиг при подмене. */
+@font-face {
+  font-family: 'Unbounded Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-500-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-500-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Unbounded Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-700-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-cyrillic-700-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Unbounded Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-500-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-500-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Unbounded Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-700-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/unbounded/files/unbounded-latin-700-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-400-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-400-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-600-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-cyrillic-600-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-400-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-400-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Golos Text Swap';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-600-normal.woff2) format('woff2'), url(../../../node_modules/@fontsource/golos-text/files/golos-text-latin-600-normal.woff) format('woff');
+}
