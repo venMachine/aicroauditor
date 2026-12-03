@@ -50,11 +50,12 @@ backend/
   services/aiService.js   вызов модели (response_format: json_schema, AbortController), без своих повторов
   services/auditPrompt.js промпт: один шаблон с параметром языка, PAGE_DATA отдельным JSON-блоком (до ~4000 симв.), JSON-схема ответа
   services/pageFacts.js   факты страницы для промпта (выполняется в браузере): H1–H3, первый экран и CTA, формы, цены, контакты, доверие, картинки, ссылки, OG, schema
+  utils/subscores.js      подоценки (конверсия, UX, SEO, скорость, безопасность) — один источник для API (поле `subscores`) и PDF
   utils/reportCheck.js    проверка ответа по схеме, запрет цифр без источника, общая оценка по весам, раскладка в формат страницы и PDF
   services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
   services/paymentService.js  обработка уведомлений ЮKassa (перепроверка через API, идемпотентно)
   services/yookassaService.js createPayment / getPayment
-  services/pdfService.js  PDF-отчёт: тёмная обложка, иконки и обложка из backend/assets/pdf
+  services/pdfService.js  PDF-отчёт: тёмная обложка, иконки и обложка из backend/assets/pdf; шрифты Unbounded и Golos Text из backend/assets/fonts (OFL), символы, которых в них нет, — из DejaVu
   services/signupBonus.js бесплатные кредиты при регистрации с лимитом по IP
   utils/                  urlGuard (SSRF), safeHttp, limiter, aiJson, logger, email
   test/                   node:test
@@ -112,7 +113,7 @@ deploy/
 
 Обязательные: `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, `AITUNNEL_API_KEY`, `AUDIT_MODEL_MAIN`.
 Модели: `AUDIT_MODEL_FREE`, `AUDIT_MODEL_FALLBACK`, `AUDIT_REASONING_MAIN|FREE|FALLBACK`, `AUDIT_MAX_TOKENS_MAIN|FREE|FALLBACK`, `AUDIT_TIMEOUT_MS_MAIN|FREE|FALLBACK`.
-Для оплаты и функций: `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
+Для оплаты и функций: `PUBLIC_URL` (адрес сайта для ссылок «Поделиться»), `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
 Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
 Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`, `AI_MODEL` (читается как запасной вариант для MAIN), `AI_MAX_TOKENS`.
 
@@ -145,7 +146,7 @@ Puppeteer на Linux требует системные библиотеки Chro
 
 - Главная `/` — `views/NewHome.vue`. На десктопе при прокрутке лупа приближается и сквозь стекло открывается «Что в отчёте» (`scrollScene.js`, координаты линзы на картинке в начале файла). На телефоне и при `prefers-reduced-motion` сцены, Lenis и GSAP нет.
 - CLS: запасные шрифты с метриками Unbounded/Golos (ai.css), `font-display: optional` на главной, `swap` (алиасы «… Swap») на отчёте и ценах, предзагрузка кириллических файлов во всех страницах.
-- Отчёт: обложка, оглавление, карточки проблем с приоритетами «Срочно / Важно / Совет». «Поделиться» создаёт `Audit.shareToken`, публичная страница `/r/:token` без входа, ссылку можно отозвать.
+- Отчёт: обложка, оглавление, карточки проблем с приоритетами «Срочно / Важно / Совет». «Поделиться» создаёт `Audit.shareToken`, публичная страница `/r/:token` без входа, ссылку можно отозвать. Адрес ссылки строится из `PUBLIC_URL` (если не задан — из `FRONTEND_URL`). Карточки показывают «На чём основано» (`evidence`) и отметку «проверить вручную». Подоценки берутся из поля `subscores` ответа API, те же числа в PDF.
 - ИИ-визуалы сгенерированы 03.12.2026 через AITunnel (gpt-image-2.6-sunburst, вариант 1 — первый экран, вариант 5 — финал), 181,52 ₽. Исходники и промпты: `../ai-cro-auditor-design-src/2026-12-03-ai-visuals`.
 - Пример отчёта на главной не показываем, пока не будет свежего аудита aicroauditor.com (решение Ильи).
 
