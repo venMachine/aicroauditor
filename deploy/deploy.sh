@@ -35,8 +35,11 @@ git pull --ff-only origin "${BRANCH}"
 
 echo "==> Бэкенд: зависимости и тесты"
 cd "$ROOT/backend"
-npm ci --omit=dev
+# Тестам нужны dev-зависимости (MongoDB в памяти), после тестов они удаляются.
+# Первый прогон скачивает бинарник mongod (~100 МБ) в ~/.cache/mongodb-binaries, дальше берётся из кэша.
+npm ci
 npm test
+npm prune --omit=dev
 
 echo "==> Фронтенд: сборка"
 cd "$ROOT/frontend"

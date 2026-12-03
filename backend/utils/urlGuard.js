@@ -63,9 +63,10 @@ function normalizeUrl(input) {
 }
 
 const hostCache = new Map()
+const DNS_TIMEOUT_MS = 5000
 
 // Резолвит хост и проверяет, что все адреса публичные. Кэширует результат на 5 минут.
-async function assertPublicHost(hostname, lookup = dns.lookup) {
+async function assertPublicHost(hostname, lookup = dns.lookup, timeoutMs = DNS_TIMEOUT_MS) {
   const host = hostname.replace(/^\[|\]$/g, '')
   if (net.isIP(host)) {
     if (isPrivateIP(host)) throw new UnsafeUrlError('unsafe_url')
@@ -78,7 +79,10 @@ async function assertPublicHost(hostname, lookup = dns.lookup) {
   }
   let addresses
   try {
-    addresses = await lookup(host, { all: true })
+    // DNS не дольше 5 с: зависший резолвер не должен держать запуск аудита
+    let timer
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('DNS timeout')), timeoutMs) })
+    addresses = await Promise.race([lookup(host, { all: true }), timeout]).finally(() => clearTimeout(timer))
   } catch {
     throw new UnsafeUrlError('unresolvable_url')
   }

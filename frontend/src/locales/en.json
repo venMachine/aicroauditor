@@ -67,7 +67,9 @@
       "delete_error": "Delete error",
       "pdf_error": "PDF generation error",
       "status_processing": "In progress",
-      "status_failed": "Failed, credit refunded"
+      "status_failed": "Failed, credit refunded",
+      "retry": "Retry",
+      "retry_error": "Could not retry the audit"
     },
     "payment_success": "Payment complete, credits added.",
     "payment_pending": "Payment received, waiting for confirmation from YooKassa. Credits will appear within a minute.",
@@ -292,7 +294,8 @@
       "refunded": "Your credit has been refunded.",
       "retry": "Try again",
       "reasons": {
-        "site_unreachable": "The site did not open: it is unavailable, returns an error or loads too slowly.",
+        "site_unreachable": "The site did not open: the address was not found or the server returned an error (4xx/5xx).",
+        "crawler_failed": "We could not load the page on our side (browser failure or a very slow load). Your credit was returned, please try again.",
         "ai_failed": "The analysis service is temporarily unavailable. We already tried the backup model. Please try again in a few minutes.",
         "ai_invalid": "The models returned an incomplete answer. Running the audit again usually helps.",
         "timeout": "The audit took too long and was stopped.",

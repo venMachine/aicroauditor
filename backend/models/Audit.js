@@ -8,7 +8,15 @@ const AuditSchema = new mongoose.Schema({
   // У старых записей поля нет — по умолчанию считаются готовыми.
   status: { type: String, enum: ['processing', 'done', 'failed'], default: 'done' },
   errorCode: { type: String, default: null },
+  // Флаг возврата: ставится в той же транзакции, что и возврат кредита, и проверяется в условии —
+  // поэтому кредит возвращается ровно один раз, сколько бы раз ни вызвали возврат.
   creditRefunded: { type: Boolean, default: false },
+  // Метка «жив»: обновляется каждые 30 с, пока аудит выполняется. По старой метке видно, что процесс умер.
+  heartbeatAt: { type: Date, default: null },
+  // Сколько раз аудит подхватывали после перезапуска сервера (защита от бесконечного цикла)
+  resumes: { type: Number, default: 0 },
+  // Аудит запущен кнопкой «Повторить» из этого (failed) аудита
+  retryOf: { type: mongoose.Schema.Types.ObjectId, default: null },
   // free — оплачен бесплатным кредитом, paid — платным (от этого зависят модель и куда возвращать кредит)
   tier: { type: String, enum: ['free', 'paid'], default: 'paid' },
   model: { type: String, default: null },
@@ -42,6 +50,9 @@ const AuditSchema = new mongoose.Schema({
     inp: { type: String, default: null },
     fcp: { type: String, default: null }
   },
+
+  // PageSpeed для телефона (уходит в промпт; в отчёте пока показывается десктоп из metrics)
+  metricsMobile: { type: mongoose.Schema.Types.Mixed, default: null },
 
   fullReport: { type: mongoose.Schema.Types.Mixed, default: {} },
 

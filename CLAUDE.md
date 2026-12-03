@@ -43,10 +43,14 @@ backend/
   routes/audit.js         run (202, фоновый запуск), список, один аудит, удаление, PDF, ссылка «Поделиться» (share/shared)
   routes/payment.js       create, webhook/yookassa, history
   routes/webhook.js       старый адрес /webhook/yookassa → тот же обработчик
-  services/auditRunner.js фоновое выполнение, возврат кредита при ошибке, восстановление зависших
+  services/auditRunner.js фоновое выполнение: попытки ИИ, метка «жив», продолжение после перезапуска
+  services/credits.js     списание и возврат кредита (транзакции MongoDB)
   services/crawlerService.js  Puppeteer (не больше CRAWLER_CONCURRENCY одновременно, SSRF-фильтр запросов)
   services/metricsService.js  PageSpeed + CrUX; при сбое null, а не выдуманные значения
-  services/aiService.js   промпт (ru/en), вызов модели, разбор и проверка JSON, один повтор
+  services/aiService.js   вызов модели (response_format: json_schema, AbortController), без своих повторов
+  services/auditPrompt.js промпт: один шаблон с параметром языка, PAGE_DATA отдельным JSON-блоком (до ~4000 симв.), JSON-схема ответа
+  services/pageFacts.js   факты страницы для промпта (выполняется в браузере): H1–H3, первый экран и CTA, формы, цены, контакты, доверие, картинки, ссылки, OG, schema
+  utils/reportCheck.js    проверка ответа по схеме, запрет цифр без источника, общая оценка по весам, раскладка в формат страницы и PDF
   services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
   services/paymentService.js  обработка уведомлений ЮKassa (перепроверка через API, идемпотентно)
   services/yookassaService.js createPayment / getPayment
@@ -74,12 +78,15 @@ deploy/
 
 ## Как работает аудит
 
-1. `POST /api/audit/run`: URL нормализуется и проверяется (`utils/urlGuard.js`, запрещены localhost, внутренние сети, метаданные облака и нестандартные порты). Кредит списывается атомарно (`findOneAndUpdate` с `credits >= 1`), создаётся Audit со статусом `processing`, ответ 202.
-2. `auditRunner` параллельно запускает краулер, PageSpeed и проверку безопасности, затем вызывает ИИ. При успехе ставит `done`. При любой ошибке ставит `failed` с `errorCode` и возвращает кредит ровно один раз (флаг `creditRefunded`).
-3. Фронтенд опрашивает `GET /api/audit/:id` каждые 4 секунды.
-4. Каждые 5 минут и при старте сервера аудиты, которые висят в `processing` дольше таймаута, переводятся в `failed` с возвратом кредита.
+1. `POST /api/audit/run`: URL нормализуется и проверяется (`utils/urlGuard.js`, запрещены localhost, внутренние сети, метаданные облака и нестандартные порты, DNS не дольше 5 с). Списание кредита и создание Audit (`processing`) идут одной транзакцией MongoDB (`services/credits.js`), ответ 202. Два запуска при одном кредите — проходит один.
+2. `auditRunner` параллельно запускает краулер, PageSpeed и проверку безопасности, затем вызывает ИИ. Попытки ИИ (не больше 3): основная, пауза 30 с, основная, пауза 90 с, запасная (`config/ai.js`, `attemptPlan`). Невалидный JSON — тоже попытка, внутренних повторов нет (`maxRetries: 0`). Каждая попытка сразу пишется в `Audit.aiAttempts`. Запрос к ИИ отменяется через AbortController (таймаут вызова или таймаут аудита 20 мин).
+3. Сбой браузера — `crawler_failed`, повторяется (2 попытки). Сайт недоступен (DNS, 4xx/5xx, отказ соединения) — `site_unreachable`, сразу failed без повторов.
+4. При ошибке аудит переводится в `failed` и кредит возвращается одной транзакцией, ровно один раз (условие и флаг `creditRefunded`), в тот же «карман» (бесплатный остаётся бесплатным).
+5. Метка `heartbeatAt` обновляется каждые 30 с. При старте сервера аудиты в `processing` подхватываются заново (если остались попытки ИИ и было меньше 2 перезапусков), иначе failed и возврат. Раз в 5 минут то же для аудитов с меткой старше 2 минут.
+6. Фронтенд опрашивает `GET /api/audit/:id` каждые 4 секунды. У failed-аудита в истории кнопка «Повторить» (`POST /api/audit/:id/retry`): новый запуск того же адреса, списывает вернувшийся кредит.
+7. Транзакции требуют набор реплик (Atlas — да). Тесты поднимают MongoDB в памяти (`mongodb-memory-server-core`, dev-зависимость).
 
-Коды ошибок (`site_unreachable`, `ai_failed`, `ai_invalid`, `timeout`, `internal`) переводятся на фронтенде через `result.failed.reasons.*`. Коды ошибок API переводятся через `errors.*`.
+Коды ошибок (`site_unreachable`, `crawler_failed`, `ai_failed`, `ai_invalid`, `timeout`, `internal`) переводятся на фронтенде через `result.failed.reasons.*`. Коды ошибок API переводятся через `errors.*`.
 
 ## Модели ИИ
 
@@ -87,7 +94,9 @@ deploy/
   - `AUDIT_MODEL_MAIN` — платные аудиты (сейчас `claude-sonnet-5.5`), обязательная;
   - `AUDIT_MODEL_FREE` — бесплатный первый аудит (тоже `claude-sonnet-5.5`: бесплатный отчёт — витрина, тонкий отчёт Terra не подходит);
   - `AUDIT_MODEL_FALLBACK` — повтор, если основная вернула ошибку или невалидный JSON (`gpt-6.1-terra`). DeepSeek убран: выдумывал статистику.
-- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) `AUDIT_MAX_TOKENS_<ROLE>` и `AUDIT_TIMEOUT_MS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`, у terra работает `none`. Таймаут Sonnet 300 с (замер до 235 с), Terra 180 с, общий таймаут аудита 11 мин.
+- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) `AUDIT_MAX_TOKENS_<ROLE>` и `AUDIT_TIMEOUT_MS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`, у terra работает `none`. Таймаут вызова 300 с, общий таймаут аудита 20 мин (три попытки с паузами). Новый промпт (03.12.2026, 6 сайтов): Sonnet 7–9 ₽ и 17–22 с на аудит, ответ до 3 019 токенов, отсюда `AUDIT_MAX_TOKENS_*=4200`; Terra 1,6–2,7 ₽, 10–12 с.
+- Промпт и ответ: модель отвечает строгим JSON по схеме (`auditPrompt.REPORT_SCHEMA`, AITunnel принимает `response_format: json_schema`, tool calling для Sonnet не поддерживается). Наша проверка (`utils/reportCheck.js`): лимиты списков, `checkManually` и проблема без `evidence` не бывают «Срочно», проценты и «исследования» без числа в evidence — отказ и повтор с припиской «убери цифры» (это одна из трёх попыток). Оценку скорости ставим сами из PageSpeed, общую оценку считаем по весам (конверсия 35%, UX 25%, скорость 20%, SEO 15%, доступность 5%). Сохраняется в старом формате полей (`executive_summary`, `seo_audit`, `ux_ui_audit`, `technical_audit`, `roadmap`, `forecast`) плюс `schemaVersion: 2`, `scores` (с `conversion`), `evidence`, `checkManually`, `forecast.isEstimate`.
+- PageSpeed снимается для десктопа (`Audit.metrics`, показывается в отчёте) и телефона (`Audit.metricsMobile`, уходит в промпт).
 - Точные id берутся из `GET https://api.aitunnel.ru/v1/models`. Старый `claude-opus-5-fast` из AITunnel пропал, из-за этого падали аудиты.
 - Бесплатный кредит учитывается в `User.freeCreditsLeft` (это часть `credits`) и тратится первым. У аудита поле `tier` (`free`/`paid`), при ошибке кредит возвращается в тот же «карман».
 - Каждый вызов ИИ пишется в лог и в `Audit.aiAttempts`: модель, токены вход/выход/размышления, `cost_rub` из ответа AITunnel, время. Клиенту эти поля не отдаются.

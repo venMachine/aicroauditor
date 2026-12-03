@@ -3,7 +3,7 @@
 //   AUDIT_MODEL_FREE      — бесплатный первый аудит (по умолчанию = MAIN)
 //   AUDIT_MODEL_FALLBACK  — повтор, если основная модель вернула ошибку или невалидный JSON (по умолчанию — без повтора)
 // Для каждой роли: AUDIT_REASONING_<ROLE> (none|minimal|low|medium|high, пусто — не передавать)
-//                  AUDIT_MAX_TOKENS_<ROLE> (по умолчанию AI_MAX_TOKENS или 40000)
+//                  AUDIT_MAX_TOKENS_<ROLE> (по умолчанию AI_MAX_TOKENS или 4200: замер нового промпта, макс. ответ 3019 + 35%)
 //                  AUDIT_TIMEOUT_MS_<ROLE> (таймаут запроса; по умолчанию AI_TIMEOUT_MS или 300000)
 const { intEnv } = require('./env')
 
@@ -23,7 +23,7 @@ function roleConfig(role) {
     role: role.toLowerCase(),
     model: model.trim(),
     reasoningEffort: EFFORTS.includes(effort) ? effort : null,
-    maxTokens: intEnv(`AUDIT_MAX_TOKENS_${role}`, intEnv('AI_MAX_TOKENS', 40000)),
+    maxTokens: intEnv(`AUDIT_MAX_TOKENS_${role}`, intEnv('AI_MAX_TOKENS', 4200)),
     timeoutMs: intEnv(`AUDIT_TIMEOUT_MS_${role}`, intEnv('AI_TIMEOUT_MS', 300000))
   }
 }
@@ -54,4 +54,16 @@ function validateAiConfig(logger = console) {
   }
 }
 
-module.exports = { getModelConfig, modelChain, validateAiConfig }
+// План вызовов ИИ на один аудит (не больше 3): основная, пауза 30 с, основная, пауза 90 с, запасная.
+// Если запасная не задана, третьей попыткой снова идёт основная.
+const MAX_AI_CALLS = 3
+const RETRY_PAUSES_MS = [0, 30000, 90000]
+
+function attemptPlan(tier) {
+  const primary = getModelConfig(tier === 'free' ? 'FREE' : 'MAIN')
+  if (!primary) return []
+  const fallback = getModelConfig('FALLBACK')
+  return [primary, primary, fallback || primary]
+}
+
+module.exports = { getModelConfig, modelChain, attemptPlan, validateAiConfig, MAX_AI_CALLS, RETRY_PAUSES_MS }
