@@ -1,4 +1,5 @@
 const express = require('express')
+const crypto = require('crypto')
 const mongoose = require('mongoose')
 const rateLimit = require('express-rate-limit')
 const auth = require('../middleware/auth')
@@ -98,6 +99,68 @@ router.get('/', auth, async (req, res) => {
     res.json(audits)
   } catch (error) {
     logger.error('Ошибка списка аудитов:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+})
+
+// ===== ПУБЛИЧНАЯ ССЫЛКА «ПОДЕЛИТЬСЯ» =====
+// Токен — 16 случайных байт (22 символа base64url). Публично отдаём только сам отчёт, без владельца и служебных полей.
+const SHARE_RE = /^[A-Za-z0-9_-]{22}$/
+const PUBLIC_FIELDS = 'url score status language metrics fullReport createdAt finishedAt'
+const sharedLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false })
+
+async function findShared(token) {
+  if (typeof token !== 'string' || !SHARE_RE.test(token)) return null
+  return Audit.findOne({ shareToken: token, status: { $ne: 'processing' } }).select(PUBLIC_FIELDS)
+}
+
+router.get('/shared/:token', sharedLimiter, async (req, res) => {
+  try {
+    const audit = await findShared(req.params.token)
+    if (!audit || audit.status === 'failed') return res.status(404).json({ error: 'Not found', code: 'not_found' })
+    res.json(audit)
+  } catch (error) {
+    logger.error('Ошибка публичного отчёта:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+})
+
+router.get('/shared/:token/pdf', sharedLimiter, async (req, res) => {
+  try {
+    const audit = await findShared(req.params.token)
+    if (!audit || audit.status === 'failed') return res.status(404).json({ error: 'Not found', code: 'not_found' })
+    const lang = req.query.lang === 'en' ? 'en' : (req.query.lang === 'ru' ? 'ru' : audit.language)
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `attachment; filename="audit-report-${audit._id}.pdf"`)
+    buildAuditPdf(audit, lang, res)
+  } catch (error) {
+    logger.error('Ошибка PDF публичного отчёта:', error.message)
+    if (!res.headersSent) res.status(500).json({ error: 'Ошибка генерации PDF' })
+    else res.end()
+  }
+})
+
+router.post('/:id/share', auth, validId, async (req, res) => {
+  try {
+    const audit = await Audit.findOne({ _id: req.params.id, userId: req.userId, status: 'done' })
+    if (!audit) return res.status(404).json({ error: 'Not found', code: 'not_found' })
+    if (!audit.shareToken) {
+      audit.shareToken = crypto.randomBytes(16).toString('base64url')
+      await audit.save()
+    }
+    res.json({ token: audit.shareToken, url: `${process.env.FRONTEND_URL}/r/${audit.shareToken}` })
+  } catch (error) {
+    logger.error('Ошибка создания ссылки:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+})
+
+router.delete('/:id/share', auth, validId, async (req, res) => {
+  try {
+    await Audit.updateOne({ _id: req.params.id, userId: req.userId }, { $unset: { shareToken: 1 } })
+    res.json({ success: true })
+  } catch (error) {
+    logger.error('Ошибка отзыва ссылки:', error.message)
     res.status(500).json({ error: 'Ошибка сервера' })
   }
 })

@@ -70,3 +70,12 @@ test('health отвечает 503 без базы', async () => {
   const res = await fetch(`${base}/api/health`)
   assert.equal(res.status, 503)
 })
+
+test('публичный отчёт: неверный токен — 404 без обращения к базе, создание ссылки требует входа', async () => {
+  for (const bad of ['short', 'x'.repeat(40), '../../etc']) {
+    const res = await fetch(`${base}/api/audit/shared/${encodeURIComponent(bad)}`)
+    assert.equal(res.status, 404, bad)
+  }
+  const res = await fetch(`${base}/api/audit/64b000000000000000000001/share`, { method: 'POST' })
+  assert.equal(res.status, 401)
+})

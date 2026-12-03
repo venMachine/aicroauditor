@@ -14,6 +14,8 @@ const AuditSchema = new mongoose.Schema({
   model: { type: String, default: null },
   // Каждый вызов ИИ: модель, токены, стоимость, время, успех
   aiAttempts: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // Публичная ссылка «Поделиться»: случайный токен, задаётся владельцем, можно отозвать
+  shareToken: { type: String, default: undefined },
   finishedAt: { type: Date, default: null },
 
   score: { type: Number, min: 0, max: 100, default: null },
@@ -48,5 +50,6 @@ const AuditSchema = new mongoose.Schema({
 
 AuditSchema.index({ userId: 1, createdAt: -1 })
 AuditSchema.index({ status: 1, createdAt: 1 })
+AuditSchema.index({ shareToken: 1 }, { unique: true, sparse: true })
 
 module.exports = mongoose.model('Audit', AuditSchema)
