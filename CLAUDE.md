@@ -71,6 +71,7 @@ frontend/scripts/prerender.mjs  после vite build рендерит «/» в 
 frontend/public/landing/ai/     ИИ-визуалы (AVIF/WebP); исходники PNG вне репозитория: ../ai-cro-auditor-design-src/
   locales/ru.json, en.json  ключи в обоих файлах должны совпадать
 deploy/
+  check-mongo.js          проверка перед выкладкой: прод-MongoDB поддерживает транзакции (только чтение)
   deploy.sh               выкладка на сервере (git pull → npm ci → тесты → build → pm2 reload → health)
   ecosystem.config.js     pm2, один экземпляр (fork)
   nginx.example.conf      пример, на сервере не применён
@@ -95,7 +96,7 @@ deploy/
   - `AUDIT_MODEL_MAIN` — платные аудиты (сейчас `claude-sonnet-5.5`), обязательная;
   - `AUDIT_MODEL_FREE` — бесплатный первый аудит (тоже `claude-sonnet-5.5`: бесплатный отчёт — витрина, тонкий отчёт Terra не подходит);
   - `AUDIT_MODEL_FALLBACK` — повтор, если основная вернула ошибку или невалидный JSON (`gpt-6.1-terra`). DeepSeek убран: выдумывал статистику.
-- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) `AUDIT_MAX_TOKENS_<ROLE>` и `AUDIT_TIMEOUT_MS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`, у terra работает `none`. Таймаут вызова 300 с, общий таймаут аудита 20 мин (три попытки с паузами). Новый промпт (03.12.2026, 6 сайтов): Sonnet 7–9 ₽ и 17–22 с на аудит, ответ до 3 019 токенов, отсюда `AUDIT_MAX_TOKENS_*=4200`; Terra 1,6–2,7 ₽, 10–12 с.
+- Для каждой роли есть `AUDIT_REASONING_<ROLE>` (передаётся как `reasoning.effort`) `AUDIT_MAX_TOKENS_<ROLE>` и `AUDIT_TIMEOUT_MS_<ROLE>`. У `claude-sonnet-5.5` размышления отключить нельзя, минимум `low`, у terra работает `none`. Таймаут вызова 300 с, общий таймаут аудита 20 мин (три попытки с паузами). Новый промпт (03.12.2026, 6 сайтов): Sonnet 7–9 ₽ и 17–22 с на аудит, ответ до 3 019 токенов; `AUDIT_MAX_TOKENS_*=8000` с запасом; Terra 1,6–2,7 ₽, 10–12 с.
 - Промпт и ответ: модель отвечает строгим JSON по схеме (`auditPrompt.REPORT_SCHEMA`, AITunnel принимает `response_format: json_schema`, tool calling для Sonnet не поддерживается). Наша проверка (`utils/reportCheck.js`): лимиты списков, `checkManually` и проблема без `evidence` не бывают «Срочно», проценты и «исследования» без числа в evidence — отказ и повтор с припиской «убери цифры» (это одна из трёх попыток). Оценку скорости ставим сами из PageSpeed, общую оценку считаем по весам (конверсия 35%, UX 25%, скорость 20%, SEO 15%, доступность 5%). Сохраняется в старом формате полей (`executive_summary`, `seo_audit`, `ux_ui_audit`, `technical_audit`, `roadmap`, `forecast`) плюс `schemaVersion: 2`, `scores` (с `conversion`), `evidence`, `checkManually`, `forecast.isEstimate`.
 - PageSpeed снимается для десктопа (`Audit.metrics`, показывается в отчёте) и телефона (`Audit.metricsMobile`, уходит в промпт).
 - Точные id берутся из `GET https://api.aitunnel.ru/v1/models`. Старый `claude-opus-5-fast` из AITunnel пропал, из-за этого падали аудиты.
@@ -124,8 +125,12 @@ deploy/
 Сервер — VPS: nginx отдаёт `frontend/dist` и проксирует `/api` и `/webhook` на бэкенд `:5000`, бэкенд работает под pm2. Точные пути и имя процесса на сервере в репозитории не зафиксированы. Перед первой выкладкой через `deploy.sh` нужно сверить их с сервером.
 
 1. Локально: `cd backend && npm test`, `cd frontend && npm run build`, затем закоммитить и запушить.
-2. На сервере из корня репозитория: `bash deploy/deploy.sh`. Сборка фронтенда сама делает пререндер главной (`dist/home.html`). Чтобы nginx отдавал его на «/», нужен фрагмент `deploy/nginx-home.conf` (применяется только по команде Ильи; без него «/» рисуется скриптом из index.html). Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
-3. Откат: `git checkout <предыдущий коммит> && bash deploy/deploy.sh`. Скрипт печатает этот коммит в начале.
+2. На сервере из корня репозитория, перед выкладкой:
+   - запомнить текущий коммит для отката: `git rev-parse HEAD | tee ~/aicro-prev-commit`;
+   - снять копию базы (нужен `mongodump` из mongodb-database-tools, проверка: `mongodump --version`): `mkdir -p ~/backups && mongodump --uri="$(grep '^MONGODB_URI=' backend/.env | cut -d= -f2-)" --gzip --out ~/backups/aicro-$(date +%F-%H%M)`. Строка подключения при этом не выводится. Проверить, что в папке есть каталог базы с файлами `*.bson.gz`;
+   - забрать код и проверить транзакции: `git pull --ff-only && node deploy/check-mongo.js`. Скрипт только читает (hello и транзакция с одним `findOne`) и должен напечатать «Транзакции: OK». Если нет — не выкладывать: без транзакций не работают списание и возврат кредитов.
+3. Выкладка: `bash deploy/deploy.sh`. Сборка фронтенда сама делает пререндер главной (`dist/home.html`). Чтобы nginx отдавал его на «/», нужен фрагмент `deploy/nginx-home.conf` (применяется только по команде Ильи; без него «/» рисуется скриптом из index.html). Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
+4. Откат: `git checkout $(cat ~/aicro-prev-commit) && bash deploy/deploy.sh`. База при откате не меняется; восстановление из копии (`mongorestore --gzip --drop`) — только по команде Ильи.
 
 Puppeteer на Linux требует системные библиотеки Chromium и запускается с `--no-sandbox`.
 
