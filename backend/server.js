@@ -64,7 +64,8 @@ async function start() {
   logger.info('MongoDB подключена')
 
   const { recoverStuckAudits } = require('./services/auditRunner')
-  await recoverStuckAudits().catch(e => logger.error('recoverStuckAudits:', e.message))
+  // После старта: аудиты, оставшиеся в processing, продолжаются (если остались попытки) или завершаются с возвратом
+  await recoverStuckAudits({ onStartup: true }).catch(e => logger.error('recoverStuckAudits:', e.message))
   setInterval(() => recoverStuckAudits().catch(e => logger.error('recoverStuckAudits:', e.message)), 5 * 60 * 1000).unref()
 
   const port = process.env.PORT || 5000

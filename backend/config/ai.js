@@ -54,4 +54,16 @@ function validateAiConfig(logger = console) {
   }
 }
 
-module.exports = { getModelConfig, modelChain, validateAiConfig }
+// План вызовов ИИ на один аудит (не больше 3): основная, пауза 30 с, основная, пауза 90 с, запасная.
+// Если запасная не задана, третьей попыткой снова идёт основная.
+const MAX_AI_CALLS = 3
+const RETRY_PAUSES_MS = [0, 30000, 90000]
+
+function attemptPlan(tier) {
+  const primary = getModelConfig(tier === 'free' ? 'FREE' : 'MAIN')
+  if (!primary) return []
+  const fallback = getModelConfig('FALLBACK')
+  return [primary, primary, fallback || primary]
+}
+
+module.exports = { getModelConfig, modelChain, attemptPlan, validateAiConfig, MAX_AI_CALLS, RETRY_PAUSES_MS }

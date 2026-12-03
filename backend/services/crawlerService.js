@@ -6,12 +6,28 @@ const { intEnv } = require('../config/env')
 // Не больше N браузеров одновременно — иначе сервер падает по памяти
 const limit = createLimiter(intEnv('CRAWLER_CONCURRENCY', 2))
 
+// Коды ошибок:
+//   site_unreachable — сайт действительно недоступен (DNS, отказ соединения, ответ 4xx/5xx). Повторять бессмысленно.
+//   crawler_failed   — сбой на нашей стороне (не запустился браузер, упала вкладка, таймаут загрузки). Повторяется.
+const UNREACHABLE_NET = /net::ERR_(NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED|CONNECTION_REFUSED|CONNECTION_RESET|ADDRESS_UNREACHABLE|CERT_|SSL_|BAD_SSL|TOO_MANY_REDIRECTS|EMPTY_RESPONSE|INVALID_RESPONSE)/
+
+function codedError(code, message) {
+  const err = new Error(message)
+  err.code = code
+  return err
+}
+
 async function crawl(url) {
-  const browser = await puppeteer.launch({
-    headless: 'new',
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-    timeout: 30000
-  })
+  let browser
+  try {
+    browser = await deps.launch({
+      headless: 'new',
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      timeout: 30000
+    })
+  } catch (error) {
+    throw codedError('crawler_failed', 'Не запустился браузер: ' + error.message)
+  }
 
   try {
     const page = await browser.newPage()
@@ -32,9 +48,15 @@ async function crawl(url) {
       }
     })
 
-    const response = await page.goto(url, { waitUntil: 'networkidle2', timeout: 45000 })
-    if (!response) throw new Error('Пустой ответ сайта')
-    if (response.status() >= 400) throw new Error(`Сайт ответил кодом ${response.status()}`)
+    let response
+    try {
+      response = await page.goto(url, { waitUntil: 'networkidle2', timeout: 45000 })
+    } catch (error) {
+      if (UNREACHABLE_NET.test(error.message)) throw codedError('site_unreachable', 'Сайт недоступен: ' + error.message)
+      throw codedError('crawler_failed', 'Страница не загрузилась: ' + error.message)
+    }
+    if (!response) throw codedError('crawler_failed', 'Пустой ответ сайта')
+    if (response.status() >= 400) throw codedError('site_unreachable', `Сайт ответил кодом ${response.status()}`)
 
     const pageData = await page.evaluate(() => {
       const text = el => (el.innerText || '').trim()
@@ -69,10 +91,13 @@ async function captureAndExtract(url) {
   try {
     return await limit(() => crawl(url))
   } catch (error) {
-    const err = new Error('Не удалось загрузить сайт: ' + error.message)
-    err.code = 'site_unreachable'
-    throw err
+    if (error.code === 'site_unreachable' || error.code === 'crawler_failed') throw error
+    // Всё прочее (упала вкладка, ошибка скрипта на странице) — сбой на нашей стороне
+    throw codedError('crawler_failed', 'Сбой браузера: ' + error.message)
   }
 }
 
-module.exports = { captureAndExtract }
+// deps подменяются в тестах
+const deps = { launch: opts => puppeteer.launch(opts) }
+
+module.exports = { captureAndExtract, deps }

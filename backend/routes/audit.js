@@ -3,7 +3,7 @@ const mongoose = require('mongoose')
 const rateLimit = require('express-rate-limit')
 const auth = require('../middleware/auth')
 const Audit = require('../models/Audit')
-const User = require('../models/User')
+const { startAudit } = require('../services/credits')
 const { normalizeUrl, assertSafeUrl } = require('../utils/urlGuard')
 const { runAuditJob } = require('../services/auditRunner')
 const { buildAuditPdf } = require('../services/pdfService')
@@ -34,6 +34,21 @@ const validId = (req, res, next) => {
 
 // ===== ЗАПУСК АУДИТА =====
 // Отвечает сразу (202) — анализ идёт в фоне, клиент опрашивает GET /api/audit/:id
+async function launch(req, res, { url, language, retryOf = null }) {
+  const inProgress = await Audit.countDocuments({ userId: req.userId, status: 'processing' })
+  if (inProgress >= 3) {
+    return res.status(429).json({ error: 'Дождитесь завершения текущих аудитов', code: 'too_many_in_progress' })
+  }
+  // Списание кредита и создание аудита — одна транзакция; два запуска при одном кредите пройдёт только один
+  const started = await startAudit({ userId: req.userId, url, language, retryOf })
+  if (!started) return res.status(403).json({ error: 'Недостаточно кредитов', code: 'no_credits' })
+  const { audit, user, tier } = started
+
+  logger.info(`Аудит ${audit._id} запущен: ${url} (${language}, ${tier}${retryOf ? `, повтор ${retryOf}` : ''})`)
+  setImmediate(() => runAuditJob(audit._id).catch(e => logger.error('runAuditJob:', e.message)))
+  res.status(202).json({ _id: audit._id, status: audit.status, url, language, createdAt: audit.createdAt, credits: user.credits })
+}
+
 router.post('/run', auth, runLimiter, async (req, res) => {
   const language = req.body?.language === 'en' ? 'en' : 'ru'
 
@@ -47,43 +62,30 @@ router.post('/run', auth, runLimiter, async (req, res) => {
   }
 
   try {
-    const inProgress = await Audit.countDocuments({ userId: req.userId, status: 'processing' })
-    if (inProgress >= 3) {
-      return res.status(429).json({ error: 'Дождитесь завершения текущих аудитов', code: 'too_many_in_progress' })
-    }
-
-    // Атомарное списание: два параллельных запроса не смогут потратить один кредит дважды.
-    // Сначала тратится бесплатный кредит (аудит пойдёт через AUDIT_MODEL_FREE), потом платные.
-    let tier = 'free'
-    let user = await User.findOneAndUpdate(
-      { _id: req.userId, credits: { $gte: 1 }, freeCreditsLeft: { $gte: 1 } },
-      { $inc: { credits: -1, freeCreditsLeft: -1 } },
-      { new: true }
-    )
-    if (!user) {
-      tier = 'paid'
-      user = await User.findOneAndUpdate(
-        { _id: req.userId, credits: { $gte: 1 } },
-        { $inc: { credits: -1 } },
-        { new: true }
-      )
-    }
-    if (!user) return res.status(403).json({ error: 'Недостаточно кредитов', code: 'no_credits' })
-
-    let audit
-    try {
-      audit = await Audit.create({ userId: user._id, url, language, originalLanguage: language, status: 'processing', tier })
-    } catch (error) {
-      await User.updateOne({ _id: user._id }, { $inc: tier === 'free' ? { credits: 1, freeCreditsLeft: 1 } : { credits: 1 } })
-      throw error
-    }
-
-    logger.info(`Аудит ${audit._id} запущен: ${url} (${language}, ${tier})`)
-    setImmediate(() => runAuditJob(audit._id).catch(e => logger.error('runAuditJob:', e.message)))
-
-    res.status(202).json({ _id: audit._id, status: audit.status, url, language, createdAt: audit.createdAt, credits: user.credits })
+    await launch(req, res, { url, language })
   } catch (error) {
     logger.error('Ошибка запуска аудита:', error.message)
+    res.status(500).json({ error: 'Ошибка сервера', code: 'internal' })
+  }
+})
+
+// ===== ПОВТОР НЕУДАВШЕГОСЯ АУДИТА =====
+// Кредит за неудавшийся аудит уже вернулся, поэтому повтор — обычный новый запуск того же адреса:
+// списывается этот вернувшийся кредит, для пользователя итог по балансу нулевой.
+// Если кредитов нет (например, вернувшийся уже потрачен) — 403 no_credits, как у обычного запуска.
+router.post('/:id/retry', auth, validId, runLimiter, async (req, res) => {
+  try {
+    const failed = await Audit.findOne({ _id: req.params.id, userId: req.userId, status: 'failed' }).select('url language')
+    if (!failed) return res.status(404).json({ error: 'Not found', code: 'not_found' })
+    try {
+      await assertSafeUrl(failed.url)
+    } catch (error) {
+      const code = URL_ERRORS[error.code] ? error.code : 'invalid_url'
+      return res.status(400).json({ error: URL_ERRORS[code], code })
+    }
+    await launch(req, res, { url: failed.url, language: failed.language, retryOf: failed._id })
+  } catch (error) {
+    logger.error('Ошибка повтора аудита:', error.message)
     res.status(500).json({ error: 'Ошибка сервера', code: 'internal' })
   }
 })

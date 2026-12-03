@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { modelChain, getModelConfig } = require('../config/ai')
-const { auditWebsite } = require('../services/aiService')
+const { modelChain, getModelConfig, attemptPlan } = require('../config/ai')
+const { generateReport } = require('../services/aiService')
 
 const ENV_KEYS = ['AUDIT_MODEL_MAIN', 'AUDIT_MODEL_FREE', 'AUDIT_MODEL_FALLBACK', 'AUDIT_REASONING_MAIN', 'AUDIT_REASONING_FREE', 'AUDIT_REASONING_FALLBACK', 'AUDIT_MAX_TOKENS_MAIN', 'AUDIT_TIMEOUT_MS_MAIN', 'AUDIT_TIMEOUT_MS_FALLBACK', 'AI_MODEL', 'AI_MAX_TOKENS', 'AI_TIMEOUT_MS']
 function withEnv(env, fn) {
@@ -50,44 +50,25 @@ test('без FREE бесплатный аудит идёт через MAIN; бе
   })
 })
 
-const chain = [
-  { role: 'main', model: 'm-main', reasoningEffort: 'low', maxTokens: 1000 },
-  { role: 'fallback', model: 'm-fb', reasoningEffort: 'none', maxTokens: 1000 }
-]
+const cfg = { role: 'main', model: 'm-main', reasoningEffort: 'low', maxTokens: 1000 }
 
-test('основная модель справилась — запасная не вызывается, параметр reasoning передан', async () => {
+test('вызов модели: параметр reasoning передан, стоимость записана', async () => {
   const client = fakeClient([validReport])
-  const res = await auditWebsite('https://example.com/', {}, {}, 'ru', chain, client)
-  assert.equal(res.model, 'm-main')
+  const res = await generateReport(cfg, [], client)
   assert.equal(client.calls.length, 1)
   assert.deepEqual(client.calls[0].reasoning, { effort: 'low' })
-  assert.equal(res.attempts[0].costRub, 0.5)
+  assert.equal(res.usage.costRub, 0.5)
 })
 
-test('невалидный JSON у основной — отчёт делает запасная', async () => {
-  const client = fakeClient(['это не json', validReport])
-  const res = await auditWebsite('https://example.com/', {}, {}, 'ru', chain, client)
-  assert.equal(res.model, 'm-fb')
-  assert.deepEqual(res.attempts.map(a => [a.model, a.ok, a.error]), [['m-main', false, 'ai_invalid'], ['m-fb', true, undefined]])
-})
-
-test('ошибка API у основной — отчёт делает запасная', async () => {
-  const client = fakeClient([Object.assign(new Error('503'), { status: 503 }), validReport])
-  const res = await auditWebsite('https://example.com/', {}, {}, 'ru', chain, client)
-  assert.equal(res.model, 'm-fb')
-})
-
-test('обе модели не справились — ошибка с историей попыток (дальше аудит failed и возврат кредита)', async () => {
-  const client = fakeClient(['{"score":', Object.assign(new Error('timeout'), { status: 408 })])
-  await assert.rejects(auditWebsite('https://example.com/', {}, {}, 'ru', chain, client), err => {
-    assert.equal(err.code, 'ai_failed')
-    assert.equal(err.attempts.length, 2)
-    return true
+test('план попыток: основная, основная, запасная; без запасной — трижды основная; без модели — пусто', () => {
+  withEnv({ AUDIT_MODEL_MAIN: 'sonnet', AUDIT_MODEL_FALLBACK: 'terra' }, () => {
+    assert.deepEqual(attemptPlan('paid').map(c => c.model), ['sonnet', 'sonnet', 'terra'])
+    assert.deepEqual(attemptPlan('free').map(c => c.model), ['sonnet', 'sonnet', 'terra'])
   })
-})
-
-test('модель не настроена — понятная ошибка, без запросов', async () => {
-  await assert.rejects(auditWebsite('https://example.com/', {}, {}, 'ru', [], fakeClient([])), { code: 'ai_failed' })
+  withEnv({ AUDIT_MODEL_MAIN: 'sonnet' }, () => {
+    assert.deepEqual(attemptPlan('paid').map(c => c.model), ['sonnet', 'sonnet', 'sonnet'])
+  })
+  withEnv({}, () => assert.deepEqual(attemptPlan('paid'), []))
 })
 
 test('таймаут запроса задаётся по ролям, по умолчанию 300 с', () => {

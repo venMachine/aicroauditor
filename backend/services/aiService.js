@@ -12,7 +12,8 @@ function getClient() {
     client = new OpenAI({
       apiKey: process.env.AITUNNEL_API_KEY,
       baseURL: process.env.AITUNNEL_BASE_URL || 'https://api.aitunnel.ru/v1/',
-      maxRetries: 1
+      // Повторы делает auditRunner по плану (не больше 3 вызовов на аудит), SDK сам не повторяет
+      maxRetries: 0
     })
   }
   return client
@@ -317,25 +318,42 @@ const usageOf = (cfg, response, ms) => {
 }
 
 // Один запрос к одной модели. Возвращает { report, usage } или бросает ошибку с полями code и usage.
-async function generateReport(cfg, messages, client = getClient()) {
+// Запрос отменяется через AbortController: по таймауту вызова или по сигналу аудита (signal),
+// соединение закрывается, и ответ дальше не читается.
+async function generateReport(cfg, messages, client = getClient(), signal) {
   const started = Date.now()
   const body = { model: cfg.model, messages, max_tokens: cfg.maxTokens, temperature: 0.3 }
   if (cfg.reasoningEffort) body.reasoning = { effort: cfg.reasoningEffort }
 
+  const timeoutMs = cfg.timeoutMs || DEFAULT_TIMEOUT_MS
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
+  const onAbort = () => controller.abort()
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+  }
+
   let response
   try {
-    response = await client.chat.completions.create(body, { timeout: cfg.timeoutMs || DEFAULT_TIMEOUT_MS })
+    response = await client.chat.completions.create(body, { signal: controller.signal, timeout: timeoutMs + 5000 })
   } catch (error) {
-    const err = new Error(`AI request failed (${cfg.model}): ${error.status || ''} ${error.message}`)
-    err.code = 'ai_failed'
-    err.usage = usageOf(cfg, null, Date.now() - started)
+    const reason = signal?.aborted ? 'отменён (таймаут аудита)' : timedOut ? `таймаут ${Math.round(timeoutMs / 1000)} с` : `${error.status || ''} ${error.message}`
+    const err = new Error(`AI request failed (${cfg.model}): ${reason}`)
+    err.code = signal?.aborted ? 'timeout' : 'ai_failed'
+    err.usage = { ...usageOf(cfg, null, Date.now() - started), timedOut }
     throw err
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
   }
 
   const usage = usageOf(cfg, response, Date.now() - started)
   logger.info(`ИИ [${cfg.role}] ${cfg.model}: ${Math.round(usage.ms / 1000)} с, вход ${usage.promptTokens ?? '?'}, выход ${usage.completionTokens ?? '?'} (размышления ${usage.reasoningTokens ?? 0}), ${usage.costRub ?? '?'} ₽`)
   if (usage.finishReason === 'length') logger.warn(`Ответ ${cfg.model} обрезан по max_tokens=${cfg.maxTokens}`)
 
+  // Невалидный JSON — это неудачная попытка; повтор решает auditRunner, здесь повторов нет
   try {
     const report = validateReport(extractJson(response.choices?.[0]?.message?.content || ''))
     return { report, usage }
@@ -347,31 +365,4 @@ async function generateReport(cfg, messages, client = getClient()) {
   }
 }
 
-// Аудит по цепочке моделей: основная, при ошибке или невалидном JSON — запасная.
-// Возвращает { report, attempts }; если все модели не справились — бросает ошибку с attempts.
-async function auditWebsite(url, pageData, metrics, language, chain, client) {
-  if (!Array.isArray(chain) || chain.length === 0) {
-    const err = new Error('Не настроена модель ИИ (AUDIT_MODEL_MAIN)')
-    err.code = 'ai_failed'
-    err.attempts = []
-    throw err
-  }
-  const messages = buildMessages(url, pageData, metrics, language)
-  const attempts = []
-  let lastError
-  for (const cfg of chain) {
-    try {
-      const { report, usage } = await generateReport(cfg, messages, client)
-      attempts.push({ ...usage, ok: true })
-      return { report, attempts, model: cfg.model }
-    } catch (error) {
-      lastError = error
-      attempts.push({ ...(error.usage || { role: cfg.role, model: cfg.model }), ok: false, error: error.code })
-      logger.warn(`Модель ${cfg.model} не справилась: ${error.message}`)
-    }
-  }
-  lastError.attempts = attempts
-  throw lastError
-}
-
-module.exports = { auditWebsite, generateReport, buildMessages, getAuditPrompt }
+module.exports = { generateReport, buildMessages, getAuditPrompt }
