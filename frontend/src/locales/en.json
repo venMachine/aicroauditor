@@ -44,7 +44,7 @@
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "analyzing_title": "Analyzing website",
-      "analyzing_desc": "This usually takes 3 to 7 minutes",
+      "analyzing_desc": "This usually takes about a minute",
       "analyzing_progress": "Please do not close the page",
       "no_credits": "Out of credits.",
       "refill": "Refill",
@@ -52,7 +52,7 @@
       "error": "Error",
       "unknown_error": "Unknown error",
       "starting": "Starting...",
-      "hint": "An audit usually takes 3 to 7 minutes. You can close the page: the report will appear in your history."
+      "hint": "An audit usually takes about a minute, sometimes a few minutes. You can close the page: the report will appear in your history."
     },
     "history": {
       "title": "Audit History",
@@ -286,7 +286,7 @@
     "progress": {
       "title": "Audit in progress",
       "elapsed": "Elapsed",
-      "hint": "This usually takes 3 to 7 minutes. You can close the page: the report will be saved in your history.",
+      "hint": "This usually takes about a minute, sometimes a few minutes. You can close the page: the report will be saved in your history.",
       "steps": {
         "crawl": "Loading the page",
         "metrics": "Measuring speed and checking security",
