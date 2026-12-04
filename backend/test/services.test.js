@@ -73,3 +73,13 @@ test('PDF: обложка с подоценками строится и при �
   await done
   assert.equal(Buffer.concat(chunks).subarray(0, 4).toString(), '%PDF')
 })
+
+test('PDF: приоритет «urgent» (критичные проблемы безопасности) — «Срочно», как на сайте', () => {
+  const { priorityKey } = require('../services/pdfService')
+  assert.equal(priorityKey('urgent'), 'urgent')
+  assert.equal(priorityKey('critical'), 'urgent')
+  assert.equal(priorityKey('Срочно'), 'urgent')
+  assert.equal(priorityKey('important'), 'important')
+  assert.equal(priorityKey('Important'), 'important')
+  assert.equal(priorityKey('Совет'), 'advice')
+})

@@ -90,7 +90,7 @@ const L = {
 }
 
 const str = v => (v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? Object.values(v).map(str).filter(Boolean).join('\n\n') : String(v))
-const priorityKey = p => { const s = String(p || '').toLowerCase(); return /crit|срочн|критич/.test(s) ? 'urgent' : /high|важн|высок/.test(s) ? 'important' : 'advice' }
+const priorityKey = p => { const s = String(p || '').toLowerCase(); return /crit|urgent|срочн|критич/.test(s) ? 'urgent' : /high|important|важн|высок/.test(s) ? 'important' : 'advice' }
 const { subscores } = require('../utils/subscores')
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null)
 
@@ -183,7 +183,7 @@ function buildAuditPdf(audit, lang, stream) {
     doc.moveDown(0.15)
   }
   const issue = item => {
-    const p = PRIO[priorityKey(item.priority)]
+    const p = PRIO[priorityKey(item.priorityCode || item.priority)]
     ensure(90)
     const y0 = doc.y
     // Приоритет; у проблем без опоры на данные — пометка «проверить вручную»
@@ -282,4 +282,4 @@ function buildAuditPdf(audit, lang, stream) {
   doc.end()
 }
 
-module.exports = { buildAuditPdf, subscores }
+module.exports = { buildAuditPdf, subscores, priorityKey }
