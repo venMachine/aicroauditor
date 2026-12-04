@@ -79,6 +79,7 @@ deploy/
   ecosystem.config.js     pm2: aicro-backend (один экземпляр, fork) и aicro-feedback-bot
   nginx.example.conf      пример, на сервере не применён
   nginx-home.conf         фрагмент location = / → home.html (пререндер главной), с порядком применения; применён на сервере 04.12.2026
+  nginx-security-headers.conf  заголовки безопасности (HSTS 30 дней без includeSubDomains, nosniff, SAMEORIGIN, Referrer-Policy), копия серверного сниппета; CSP не включён
 ```
 
 ## Как работает аудит
