@@ -6,6 +6,7 @@
           <p>&copy; {{ new Date().getFullYear() }} AI CRO Auditor.IlyaGovoruxin {{ $t('footer.rights') }}</p>
         </div>
         <div class="footer-links">
+          <a href="mailto:hello@recomma.ru">hello@recomma.ru</a>
           <router-link to="/offer">{{ $t('footer.offer') }}</router-link>
           <router-link to="/contacts">{{ $t('footer.contacts') }}</router-link>
           <router-link to="/privacy">{{ $t('footer.privacy') }}</router-link>

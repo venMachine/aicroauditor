@@ -132,7 +132,10 @@
     <!-- Вопросы -->
     <section id="faq" class="faq-sec" aria-labelledby="faq-h">
       <div class="wrap faq-grid">
-        <h2 id="faq-h">Вопросы</h2>
+        <div>
+          <h2 id="faq-h">Вопросы</h2>
+          <p class="faq-mail">Не нашли ответ? Напишите на <a href="mailto:hello@recomma.ru">hello@recomma.ru</a></p>
+        </div>
         <div class="faq">
           <div v-for="(q, i) in faq" :key="q.q" :class="['faq-item', { open: openFaq === i }]">
             <h3>
@@ -164,7 +167,7 @@
 
     <footer class="foot">
       <div class="wrap foot-row">
-        <span>© 2026 AI CRO Auditor</span>
+        <span>© 2026 AI CRO Auditor · <a href="mailto:hello@recomma.ru">hello@recomma.ru</a></span>
         <nav aria-label="Документы">
           <router-link to="/offer">Публичная оферта</router-link>
           <router-link to="/privacy">Политика конфиденциальности</router-link>
@@ -406,6 +409,8 @@ const faq = [
 .open .faq-panel { grid-template-rows: 1fr; }
 .faq-panel > div { overflow: hidden; }
 .faq-panel p { padding-bottom: 22px; color: var(--ink-2); max-width: 60ch; }
+.faq-mail { margin-top: 16px; color: var(--ink-2); }
+.faq-mail a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 @media (max-width: 860px) { .faq-grid { grid-template-columns: 1fr; gap: 20px; } }
 
 /* ===== Финал ===== */
