@@ -75,7 +75,7 @@ deploy/
   deploy.sh               выкладка на сервере (git pull → npm ci → тесты → build → pm2 reload → health)
   ecosystem.config.js     pm2, один экземпляр (fork)
   nginx.example.conf      пример, на сервере не применён
-  nginx-home.conf         фрагмент location = / → home.html (пререндер главной), с порядком применения; не применён
+  nginx-home.conf         фрагмент location = / → home.html (пререндер главной), с порядком применения; применён на сервере 04.12.2026
 ```
 
 ## Как работает аудит
@@ -122,14 +122,16 @@ deploy/
 
 ## Деплой
 
-Сервер — VPS: nginx отдаёт `frontend/dist` и проксирует `/api` и `/webhook` на бэкенд `:5000`, бэкенд работает под pm2. Точные пути и имя процесса на сервере в репозитории не зафиксированы. Перед первой выкладкой через `deploy.sh` нужно сверить их с сервером.
+Сервер — VPS (Ubuntu 24.04, Node 20), SSH-алиас `hermes`. Проект лежит в `/var/www/aicroauditor`, бэкенд работает под pm2 как `aicro-backend` на порту **5003** (`PORT=5003` в серверном `backend/.env`; локально по умолчанию 5000). nginx (`/etc/nginx/sites-available/aicroauditor`) отдаёт `/var/www/aicroauditor/frontend/dist`, на «/» отдаёт `home.html` и проксирует только `/api/` на `localhost:5003`. `/webhook/` не проксируется, поэтому для ЮKassa нужен адрес `/api/payment/webhook/yookassa`.
+
+На том же сервере работают чужие сервисы, их не трогать: `vpn-api` (pm2), Hermes Agent (user-сервис `hermes-gateway` пользователя `hermes`), прокси Telegram для recomma (`tg-proxy-443.conf`, `tg-proxy-80.conf`). Защита от сбоев DNS (04.12.2026): в `tg-proxy-443.conf` стоит `resolver 127.0.0.53` и `proxy_pass` через переменную, у nginx есть drop-in `nginx.service.d/restart.conf` (`Restart=on-failure`), в `/etc/systemd/resolved.conf` прописано `DNS=1.1.1.1 8.8.8.8`. Копии конфигов лежат в `/root/backups`.
 
 1. Локально: `cd backend && npm test`, `cd frontend && npm run build`, затем закоммитить и запушить.
 2. На сервере из корня репозитория, перед выкладкой:
    - запомнить текущий коммит для отката: `git rev-parse HEAD | tee ~/aicro-prev-commit`;
    - снять копию базы (нужен `mongodump` из mongodb-database-tools, проверка: `mongodump --version`): `mkdir -p ~/backups && mongodump --uri="$(grep '^MONGODB_URI=' backend/.env | cut -d= -f2-)" --gzip --out ~/backups/aicro-$(date +%F-%H%M)`. Строка подключения при этом не выводится. Проверить, что в папке есть каталог базы с файлами `*.bson.gz`;
    - забрать код и проверить транзакции: `git pull --ff-only && node deploy/check-mongo.js`. Скрипт только читает (hello и транзакция с одним `findOne`) и должен напечатать «Транзакции: OK». Если нет — не выкладывать: без транзакций не работают списание и возврат кредитов.
-3. Выкладка: `bash deploy/deploy.sh`. Сборка фронтенда сама делает пререндер главной (`dist/home.html`). Чтобы nginx отдавал его на «/», нужен фрагмент `deploy/nginx-home.conf` (применяется только по команде Ильи; без него «/» рисуется скриптом из index.html). Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
+3. Выкладка: `bash deploy/deploy.sh`. Сборка фронтенда сама делает пререндер главной (`dist/home.html`). nginx отдаёт его на «/» (фрагмент `deploy/nginx-home.conf` уже применён). Если nginx смотрит не в `frontend/dist`, задайте `WEB_ROOT=/путь`. Скрипт не трогает `.env`, nginx и sudo, в конце проверяет `/api/health`.
 4. Откат: `git checkout $(cat ~/aicro-prev-commit) && bash deploy/deploy.sh`. База при откате не меняется; восстановление из копии (`mongorestore --gzip --drop`) — только по команде Ильи.
 
 Puppeteer на Linux требует системные библиотеки Chromium и запускается с `--no-sandbox`.
