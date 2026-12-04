@@ -49,7 +49,7 @@ backend/
   services/metricsService.js  PageSpeed + CrUX; при сбое null, а не выдуманные значения
   services/aiService.js   вызов модели (response_format: json_schema, AbortController), без своих повторов
   services/auditPrompt.js промпт: один шаблон с параметром языка, PAGE_DATA отдельным JSON-блоком (до ~4000 симв.), JSON-схема ответа
-  services/pageFacts.js   факты страницы для промпта (выполняется в браузере): H1–H3, первый экран и CTA, формы, цены, контакты, доверие, картинки, ссылки, OG, schema
+  services/pageFacts.js   факты страницы для промпта (выполняется в браузере): H1–H3, первый экран и CTA, формы, цены, контакты, доверие, картинки, ссылки, OG, schema. Текст блоков `content-visibility: auto` вне экрана берётся из textContent (innerText их пропускает), страница при этом не меняется
   utils/subscores.js      подоценки (конверсия, UX, SEO, скорость, безопасность) — один источник для API (поле `subscores`) и PDF
   utils/reportCheck.js    проверка ответа по схеме, запрет цифр без источника, общая оценка по весам, раскладка в формат страницы и PDF
   services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
@@ -58,6 +58,8 @@ backend/
   services/pdfService.js  PDF-отчёт: тёмная обложка, иконки и обложка из backend/assets/pdf; шрифты Unbounded и Golos Text из backend/assets/fonts (OFL), символы, которых в них нет, — из DejaVu
   services/signupBonus.js бесплатные кредиты при регистрации с лимитом по IP
   utils/                  urlGuard (SSRF), safeHttp, limiter, aiJson, logger, email
+  bot/                    бот обратной связи в Telegram (отдельный процесс pm2 `aicro-feedback-bot`): feedback.js — логика, texts.js — тексты, feedbackBot.js — запуск (grammY, long polling)
+  models/FeedbackLink.js, FeedbackBlock.js  связки «сообщение у Ильи → чат клиента» (только id, удаляются через 90 дней, TTL) и заблокированные
   test/                   node:test
 frontend/src/
   api.js                  axios: токен, перехват 401, коды ошибок → тексты, скачивание PDF
@@ -65,7 +67,8 @@ frontend/src/
   routes.js / router.js   маршруты (routes.js общий для браузера и SSR), защита meta.auth, meta.bare — страница без старых шапки/подвала, 404
   entry-server.js         серверный рендер для пререндера главной
   views/                  NewHome (главная «/»), Login, Register, AuthCallback, Dashboard, AuditResult (отчёт /audit/:id и публичный /r/:token), Pricing, юр. страницы, NotFound
-  components/landing/     ai.css (токены), fonts.css (шрифты), UrlForm, FindingsMarquee, scrollScene.js (сцена лупы)
+  components/landing/     ai.css (токены), fonts.css (шрифты), UrlForm, FindingsMarquee, SampleReport (пример отчёта), scrollScene.js (сцена лупы)
+  data/sampleReport.json  слепок аудита aicroauditor.com для блока «Пример отчёта» (тексты без правок) и его shareToken
   components/             Navbar, Footer (старые страницы)
 frontend/scripts/prerender.mjs  после vite build рендерит «/» в dist/home.html и добавляет предзагрузку шрифтов
 frontend/public/landing/ai/     ИИ-визуалы (AVIF/WebP); исходники PNG вне репозитория: ../ai-cro-auditor-design-src/
@@ -73,7 +76,7 @@ frontend/public/landing/ai/     ИИ-визуалы (AVIF/WebP); исходни�
 deploy/
   check-mongo.js          проверка перед выкладкой: прод-MongoDB поддерживает транзакции (только чтение)
   deploy.sh               выкладка на сервере (git pull → npm ci → тесты → build → pm2 reload → health)
-  ecosystem.config.js     pm2, один экземпляр (fork)
+  ecosystem.config.js     pm2: aicro-backend (один экземпляр, fork) и aicro-feedback-bot
   nginx.example.conf      пример, на сервере не применён
   nginx-home.conf         фрагмент location = / → home.html (пререндер главной), с порядком применения; применён на сервере 04.12.2026
 ```
@@ -116,6 +119,7 @@ deploy/
 Модели: `AUDIT_MODEL_FREE`, `AUDIT_MODEL_FALLBACK`, `AUDIT_REASONING_MAIN|FREE|FALLBACK`, `AUDIT_MAX_TOKENS_MAIN|FREE|FALLBACK`, `AUDIT_TIMEOUT_MS_MAIN|FREE|FALLBACK`.
 Для оплаты и функций: `PUBLIC_URL` (адрес сайта для ссылок «Поделиться»), `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
 Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
+Бот обратной связи: `FEEDBACK_BOT_ENABLED`, `FEEDBACK_BOT_TOKEN` (свой бот от @BotFather, не токен Hermes), `FEEDBACK_ADMIN_CHAT_ID`. Токен вписывает Илья сам. После правки — `pm2 restart aicro-feedback-bot`.
 Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`, `AI_MODEL` (читается как запасной вариант для MAIN), `AI_MAX_TOKENS`.
 
 У фронтенда переменных окружения нет. ID GA4 прописан в `frontend/index.html`.
@@ -155,7 +159,7 @@ Puppeteer на Linux требует системные библиотеки Chro
 - CLS: запасные шрифты с метриками Unbounded/Golos (ai.css), `font-display: optional` на главной, `swap` (алиасы «… Swap») на отчёте и ценах, предзагрузка кириллических файлов во всех страницах.
 - Отчёт: обложка, оглавление, карточки проблем с приоритетами «Срочно / Важно / Совет». «Поделиться» создаёт `Audit.shareToken`, публичная страница `/r/:token` без входа, ссылку можно отозвать. Адрес ссылки строится из `PUBLIC_URL` (если не задан — из `FRONTEND_URL`). Карточки показывают «На чём основано» (`evidence`) и отметку «проверить вручную». Подоценки берутся из поля `subscores` ответа API, те же числа в PDF.
 - ИИ-визуалы сгенерированы 03.12.2026 через AITunnel (gpt-image-2.6-sunburst, вариант 1 — первый экран, вариант 5 — финал), 181,52 ₽. Исходники и промпты: `../ai-cro-auditor-design-src/2026-12-03-ai-visuals`.
-- Пример отчёта на главной не показываем, пока не будет свежего аудита aicroauditor.com (решение Ильи).
+- Пример отчёта на главной (`SampleReport`): слепок аудита 6b12f966e7f43e240d445ac0 от 04.12.2026 (аккаунт Ильи) в `src/data/sampleReport.json`, тексты без правок, ссылки на `/r/<shareToken>` и его PDF. Если ссылку отозвать, кнопки в блоке сломаются: сначала обновить слепок. Страницы отчётов ставят `noindex`.
 
 ## Известные ограничения
 
