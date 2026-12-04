@@ -6,6 +6,8 @@ const fs = require('fs')
 const PDFDocument = require('pdfkit')
 
 const fontkit = require('fontkit')
+const { formatMetric, metricName, METRIC_KEYS } = require('../utils/metricFormat')
+const { headerRows } = require('../utils/securityHeaders')
 const FONT_DIR = path.join(path.dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf')
 const OWN_FONTS = path.join(__dirname, '..', 'assets', 'fonts')
 const FONTS = {
@@ -73,7 +75,7 @@ const L = {
     why: 'Почему это важно', impact: 'Влияние на бизнес', todo: 'Что сделать', resources: 'Кто и сколько времени', expected: 'Ожидаемый эффект (оценка ИИ)',
     evidence: 'На чём основано', manual: 'проверить вручную', range: 'Ожидаемое изменение',
     prioritization: 'Приоритеты', roadmap: 'Дорожная карта', forecast: 'Прогноз', traffic: 'Трафик', conversion: 'Конверсия', timeline: 'Сроки',
-    noData: 'нет данных', metricsNote: 'Замер PageSpeed Insights (Lighthouse) и данные Chrome UX Report.',
+    noData: 'нет данных', secHeaders: 'Заголовки безопасности', has: 'есть', hasNot: 'нет', metricsNote: 'Замер PageSpeed Insights (Lighthouse) и данные Chrome UX Report.',
     footer: 'Отчёт подготовлен AI CRO Auditor · aicroauditor.com', page: 'стр.'
   },
   en: {
@@ -84,7 +86,7 @@ const L = {
     why: 'Why it matters', impact: 'Business impact', todo: 'What to do', resources: 'Resources', expected: 'Expected effect (AI estimate)',
     evidence: 'Based on', manual: 'check manually', range: 'Expected change',
     prioritization: 'Priorities', roadmap: 'Roadmap', forecast: 'Forecast', traffic: 'Traffic', conversion: 'Conversion', timeline: 'Timeline',
-    noData: 'no data', metricsNote: 'PageSpeed Insights (Lighthouse) measurement and Chrome UX Report data.',
+    noData: 'no data', secHeaders: 'Security headers', has: 'yes', hasNot: 'no', metricsNote: 'PageSpeed Insights (Lighthouse) measurement and Chrome UX Report data.',
     footer: 'Report by AI CRO Auditor · aicroauditor.com', page: 'p.'
   }
 }
@@ -218,12 +220,14 @@ function buildAuditPdf(audit, lang, stream) {
   // Скорость
   section(t.speed, 'icon-speed')
   const m = audit.metrics || {}
-  const rows = [['Performance', m.performance, '/100'], ['Accessibility', m.accessibility, '/100'], ['Best Practices', m.bestPractices, '/100'], ['SEO (Lighthouse)', m.seo, '/100'], ['LCP', m.lcp], ['CLS', m.cls], ['TTFB', m.ttfb], ['INP', m.inp], ['FCP', m.fcp]]
-  for (const [name, val, suffix] of rows) {
-    const shown = val === null || val === undefined || val === 'нет данных' ? t.noData : `${val}${suffix || ''}`
+  for (const key of METRIC_KEYS) {
+    const name = metricName(key, lang, m.ttfbSource)
+    const shown = formatMetric(key, m[key], lang) || t.noData
     const y = doc.y
-    doc.font('regular').fontSize(10.5).fillColor(C.ink2).text(name, left, y, { width: 200 })
-    doc.font('bold').fontSize(10.5).fillColor(C.ink).text(shown, left + 200, y, { width: width - 200 })
+    doc.font('regular').fontSize(10.5).fillColor(C.ink2).text(name, left, y, { width: 260 })
+    const yEnd = doc.y
+    doc.font('bold').fontSize(10.5).fillColor(C.ink).text(shown, left + 270, y, { width: width - 270 })
+    doc.y = Math.max(doc.y, yEnd)
     doc.moveTo(left, doc.y + 4).lineTo(left + width, doc.y + 4).lineWidth(0.5).strokeColor(C.line).stroke()
     doc.moveDown(0.6)
   }
@@ -245,7 +249,18 @@ function buildAuditPdf(audit, lang, stream) {
   if (s?.summary) {
     section(t.security, 'icon-security')
     para(`${s.summary.overallScore}/100 · ${str(s.summary.status)}`, { color: C.ink })
-    for (const d of [...(s.ssl?.details || []), s.vulnerabilities?.headers?.status, s.vulnerabilities?.cookies?.status, s.vulnerabilities?.xss?.status, s.vulnerabilities?.sql?.status, ...(s.privacyPolicy?.details || [])].filter(Boolean)) para(`• ${d}`, { gap: 0.2 })
+    for (const d of [...(s.ssl?.details || []), s.vulnerabilities?.cookies?.status, s.vulnerabilities?.xss?.status, s.vulnerabilities?.sql?.status, ...(s.privacyPolicy?.details || [])].filter(Boolean)) para(`• ${d}`, { gap: 0.2 })
+    // Заголовки безопасности: каждый отдельной строкой с отметкой есть/нет
+    const hdrs = headerRows(s, audit.url, lang)
+    if (hdrs.length) {
+      label(t.secHeaders)
+      for (const h of hdrs) {
+        const y = doc.y
+        doc.font('bold').fontSize(9.5).fillColor(h.present ? C.ultra : '#C8331A').text(h.present ? t.has : t.hasNot, left, y, { width: 40 })
+        doc.font('regular').fontSize(10).fillColor(C.ink).text(`${h.name}${h.purpose ? ` — ${h.purpose}` : ''}`, left + 44, y, { width: width - 44 })
+        doc.moveDown(0.25)
+      }
+    }
     doc.moveDown(0.4)
     for (const c of s.summary.criticalIssues || []) issue({ issue: c, priority: 'urgent' })
     for (const r of s.summary.recommendations || []) para(`— ${r}`, { gap: 0.2 })

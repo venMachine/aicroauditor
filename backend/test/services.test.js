@@ -34,6 +34,18 @@ test('checkPage: без заголовков оценка падает, HSTS н�
   assert.equal(res.headersScore, 20)
 })
 
+test('checkPage: полный список проверенных заголовков с отметкой есть/нет', () => {
+  const res = checkPage({ data: '', headers: { 'x-content-type-options': 'nosniff', 'content-security-policy': "frame-ancestors 'self'" }, finalUrl: 'https://example.com/' }, 'https://example.com/', t)
+  const byName = Object.fromEntries(res.vulnerabilities.headers.checked.map(h => [h.name, h.present]))
+  assert.deepEqual(byName, {
+    'content-security-policy': true,
+    'x-frame-options': true, // заменяется frame-ancestors в CSP
+    'x-content-type-options': true,
+    'referrer-policy': false,
+    'strict-transport-security': false
+  })
+})
+
 test('PDF строится с кириллицей и без ошибок', async () => {
   const audit = {
     _id: 'abc', url: 'https://пример.рф', score: 64, createdAt: new Date(), language: 'ru',
@@ -82,4 +94,30 @@ test('PDF: приоритет «urgent» (критичные проблемы б
   assert.equal(priorityKey('important'), 'important')
   assert.equal(priorityKey('Important'), 'important')
   assert.equal(priorityKey('Совет'), 'advice')
+})
+
+test('Метрики: единый формат и подписи, TTFB подписан по источнику', () => {
+  const { formatMetric, metricName } = require('../utils/metricFormat')
+  assert.equal(formatMetric('lcp', '0.3 s'), '0,3 с')
+  assert.equal(formatMetric('fcp', '2,1 с'), '2,1 с')
+  assert.equal(formatMetric('lcp', '850 мс'), '0,9 с')
+  assert.equal(formatMetric('ttfb', '1 мс'), '1 мс')
+  assert.equal(formatMetric('inp', '0.12 s'), '120 мс')
+  assert.equal(formatMetric('lcp', '0.3 s', 'en'), '0.3 s')
+  assert.equal(formatMetric('cls', '0.034'), '0,03')
+  assert.equal(formatMetric('performance', 97), '97/100')
+  assert.equal(formatMetric('inp', null), null)
+  assert.equal(metricName('ttfb', 'ru', 'field'), 'Время до первого байта (TTFB)')
+  assert.equal(metricName('ttfb', 'ru', 'lab'), 'Ответ сервера, без сетевой задержки')
+  assert.equal(metricName('ttfb', 'ru', null), 'Ответ сервера, без сетевой задержки')
+})
+
+test('Заголовки безопасности: старые аудиты восстанавливаются из перечня отсутствующих', () => {
+  const { headerRows } = require('../utils/securityHeaders')
+  const old = { vulnerabilities: { headers: { issues: ['Нет заголовка content-security-policy (защита от внедрения скриптов)', 'Нет заголовка referrer-policy (контроль передачи Referer)'] } } }
+  const rows = headerRows(old, 'https://a.ru/')
+  assert.deepEqual(rows.map(r => [r.name, r.present]), [
+    ['strict-transport-security', true], ['content-security-policy', false], ['x-frame-options', true], ['x-content-type-options', true], ['referrer-policy', false]
+  ])
+  assert.equal(headerRows(old, 'http://a.ru/').some(r => r.name === 'strict-transport-security'), false)
 })

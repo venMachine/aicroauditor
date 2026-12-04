@@ -47,6 +47,8 @@ const AuditSchema = new mongoose.Schema({
     lcp: { type: String, default: null },
     cls: { type: String, default: null },
     ttfb: { type: String, default: null },
+    // откуда ttfb: field — реальные пользователи (CrUX, с сетью), lab — Lighthouse server-response-time (без сети)
+    ttfbSource: { type: String, enum: ['field', 'lab', null], default: null },
     inp: { type: String, default: null },
     fcp: { type: String, default: null }
   },

@@ -175,7 +175,9 @@ function checkPage(response, url, t) {
       headers: {
         status: missing.length ? missing.map(h => t.headerMissing(h, t.headers[h])).join('; ') : t.headersOk,
         level: level(headersScore),
-        issues: missing.map(h => t.headerMissing(h, t.headers[h]))
+        issues: missing.map(h => t.headerMissing(h, t.headers[h])),
+        // Полный список проверенных заголовков для отчёта (есть/нет)
+        checked: wanted.map(h => ({ name: h, purpose: t.headers[h], present: !missing.includes(h) }))
       },
       cookies: {
         status: cookies.length ? (cookieIssues.size ? [...cookieIssues].join('; ') : t.cookiesOk) : t.noCookies,

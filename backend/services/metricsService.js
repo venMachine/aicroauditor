@@ -5,7 +5,7 @@ const logger = require('../utils/logger')
 
 const EMPTY = {
   performance: null, accessibility: null, bestPractices: null, seo: null,
-  lcp: null, cls: null, ttfb: null, inp: null, fcp: null
+  lcp: null, cls: null, ttfb: null, ttfbSource: null, inp: null, fcp: null
 }
 
 const fmtMs = v => (v < 1000 ? `${Math.round(v)} мс` : `${(v / 1000).toFixed(1)} с`)
@@ -78,16 +78,19 @@ async function getPageSpeedMetrics(url, strategy = 'desktop') {
       seo: categoryScore(categories.seo),
       lcp: auditValue(audits, 'largest-contentful-paint'),
       cls: auditValue(audits, 'cumulative-layout-shift'),
+      // Lighthouse server-response-time — ответ сервера БЕЗ сетевой задержки (для статики бывает 1 мс)
       ttfb: typeof audits['server-response-time']?.numericValue === 'number'
         ? fmtMs(audits['server-response-time'].numericValue)
         : null,
+      ttfbSource: null,
       inp: null,
       fcp: auditValue(audits, 'first-contentful-paint')
     }
 
-    // INP (и TTFB, если его нет в Lighthouse) — реальные данные пользователей из CrUX
+    // INP и TTFB — реальные данные пользователей из CrUX. Настоящий TTFB (с сетью) важнее
+    // лабораторного ответа сервера; откуда взято значение — в ttfbSource (field | lab)
     const crux = await getCrUXMetrics(url, apiKey)
-    if (!metrics.ttfb) metrics.ttfb = crux.ttfb
+    if (crux.ttfb) { metrics.ttfb = crux.ttfb; metrics.ttfbSource = 'field' } else if (metrics.ttfb) metrics.ttfbSource = 'lab'
     metrics.inp = crux.inp
 
     return metrics
