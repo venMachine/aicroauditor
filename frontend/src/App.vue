@@ -1,9 +1,12 @@
 <template>
   <div id="app">
-    <!-- Страницы нового дизайна (meta.bare) рисуют свои шапку и подвал -->
-    <Navbar v-if="!route.meta.bare" />
-    <router-view />
-    <Footer v-if="!route.meta.bare" />
+    <!-- Главная и отчёт (meta.bare) рисуют свои шапку и подвал, остальные страницы — общие, как на главной -->
+    <router-view v-if="route.meta.bare" />
+    <div v-else class="ai site" :lang="locale">
+      <SiteHeader />
+      <main class="site-main"><router-view /></main>
+      <SiteFooter />
+    </div>
   </div>
 </template>
 
@@ -11,11 +14,14 @@
 import { onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useStore } from './store'
-import Navbar from './components/Navbar.vue'
-import Footer from './components/Footer.vue'
+import { useI18n } from 'vue-i18n'
+import SiteHeader from './components/site/SiteHeader.vue'
+import SiteFooter from './components/site/SiteFooter.vue'
+import './components/site/site.css'
 
 const store = useStore()
 const route = useRoute()
+const { locale } = useI18n()
 
 // Заголовок авторизации уже выставлен в api.js; 401 обрабатывает перехватчик
 onMounted(async () => {
@@ -51,7 +57,6 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #f0f2f8;
   overflow-x: hidden;
   width: 100%;
 }

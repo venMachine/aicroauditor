@@ -5,7 +5,13 @@
     "logout": "Logout",
     "login": "Login",
     "start": "Start",
-    "credits": "credits"
+    "credits": "{n} credits | {n} credit | {n} credits",
+    "dashboard": "Account",
+    "report": "What's in the report",
+    "faq": "FAQ",
+    "signin": "Sign in",
+    "home": "AI CRO Auditor, home",
+    "sections": "Sections"
   },
   "auth": {
     "login": {
@@ -36,8 +42,8 @@
     "callback": "Signing in..."
   },
   "dashboard": {
-    "title": "Dashboard",
-    "credits": "credits",
+    "title": "Account",
+    "credits": "{n} credits | {n} credit | {n} credits",
     "audit_form": {
       "title": "Site Audit",
       "placeholder": "example.com",
@@ -52,15 +58,16 @@
       "error": "Error",
       "unknown_error": "Unknown error",
       "starting": "Starting...",
-      "hint": "An audit usually takes about a minute, sometimes a few minutes. You can close the page: the report will appear in your history."
+      "hint": "An audit usually takes about a minute, sometimes a few minutes. You can close the page: the report will appear in your history.",
+      "label": "Page address"
     },
     "history": {
       "title": "Audit History",
       "total": "Total",
       "empty": "No audits yet",
-      "empty_hint": "Enter URL above and start analysis",
+      "empty_hint": "Paste a page address in the field above. The finished report will appear here.",
       "score": "Score",
-      "details": "Details",
+      "details": "Open report",
       "pdf": "PDF",
       "delete": "Delete",
       "delete_confirm": "Delete this audit?",
@@ -69,11 +76,18 @@
       "status_processing": "In progress",
       "status_failed": "Failed, credit refunded",
       "retry": "Retry",
-      "retry_error": "Could not retry the audit"
+      "retry_error": "Could not retry the audit",
+      "first": "Check your first site",
+      "delete_yes": "Yes, delete",
+      "delete_no": "Cancel"
     },
     "payment_success": "Payment complete, credits added.",
     "payment_pending": "Payment received, waiting for confirmation from YooKassa. Credits will appear within a minute.",
-    "payment_delayed": "Payment confirmation is delayed. Refresh the page in a couple of minutes. If credits do not appear, contact us via the Contacts page."
+    "payment_delayed": "Payment confirmation is delayed. Refresh the page in a couple of minutes. If credits do not appear, contact us via the Contacts page.",
+    "credits_title": "Credits",
+    "credit_rule": "One audit uses one credit. If an audit fails, the credit is returned.",
+    "buy": "Buy credits",
+    "credits_word": "credits | credit | credits"
   },
   "pricing": {
     "title": "Choose a plan",
@@ -142,7 +156,9 @@
     "offer": "Public offer",
     "contacts": "Contacts",
     "privacy": "Privacy policy",
-    "requisites": "Requisites"
+    "requisites": "Requisites",
+    "docs": "Documents",
+    "lang": "Русский"
   },
   "requisites": {
     "title": "Requisites",
@@ -255,7 +271,8 @@
       "cls": "good is under 0.1",
       "inp": "good is under 200 ms",
       "ttfb": "good is under 800 ms",
-      "fcp": "good is under 1.8 s"
+      "fcp": "good is under 1.8 s",
+      "ttfbLab": "good is under 600 ms"
     },
     "techIssues": "Technical notes",
     "status": "Status",
@@ -263,14 +280,17 @@
       "critical": "Main issues",
       "recs": "What to do",
       "ssl": "HTTPS and certificate",
-      "headers": "Headers and cookies",
       "policy": "Privacy policy",
       "found": "found",
       "missing": "not found",
       "valid": "certificate is valid",
       "invalid": "no HTTPS or invalid certificate",
       "days": "expires in {n} days",
-      "open": "open"
+      "open": "open",
+      "cookies": "Cookies",
+      "headersList": "Security headers",
+      "yes": "yes",
+      "no": "no"
     },
     "plan": {
       "priorities": "Priorities",

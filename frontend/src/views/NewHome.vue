@@ -126,7 +126,8 @@
             <p class="price">{{ p.price }}</p>
             <p class="per">{{ p.per }}</p>
             <p class="plan-text">{{ p.text }}</p>
-            <router-link to="/register" :class="['btn', p.featured ? 'btn-coral' : 'btn-line']">Купить</router-link>
+            <!-- Залогиненного сразу к оплате тарифа, гостя — через регистрацию и обратно (routes.js) -->
+            <router-link :to="`/pricing?plan=${p.key}`" :class="['btn', p.featured ? 'btn-coral' : 'btn-line']">Купить</router-link>
           </li>
         </ul>
       </div>
@@ -233,9 +234,9 @@ const agencySources = [
 ]
 
 const plans = [
-  { title: '1 аудит', price: '999 ₽', per: '999 ₽ за аудит', text: 'Проверить одну страницу.' },
-  { title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за аудит', text: 'Несколько страниц или повторный аудит после правок. Кредиты не сгорают.', featured: true },
-  { title: '15 аудитов', price: '6 990 ₽', per: '466 ₽ за аудит', text: 'Для агентств и тех, кто ведёт много сайтов. Кредиты не сгорают.' }
+  { key: 'single', title: '1 аудит', price: '999 ₽', per: '999 ₽ за аудит', text: 'Проверить одну страницу.' },
+  { key: 'monthly', title: '5 аудитов', price: '2 990 ₽', per: '598 ₽ за аудит', text: 'Несколько страниц или повторный аудит после правок. Кредиты не сгорают.', featured: true },
+  { key: 'pack15', title: '15 аудитов', price: '6 990 ₽', per: '466 ₽ за аудит', text: 'Для агентств и тех, кто ведёт много сайтов. Кредиты не сгорают.' }
 ]
 
 const faq = [
@@ -312,12 +313,13 @@ const faq = [
 /* Режим сцены (десктоп, включает scrollScene.js): блок лежит поверх первого экрана и открывается кругом */
 .stage.zoom .stage-inner { position: relative; height: 100svh; overflow: hidden; }
 .stage.zoom .hero { height: 100%; min-height: 0; }
-.stage.zoom .report { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; padding: 0; will-change: clip-path; }
-.stage.zoom .report-inner { width: 100%; transform-origin: 70% 50%; }
+/* Сетка прижата к низу закреплённого экрана: после сцены сразу бегущая строка, без тёмной пустой полосы */
+.stage.zoom .report { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; padding: 76px 0 0; will-change: clip-path; }
+.stage.zoom .report-inner { width: 100%; transform-origin: 50% 50%; }
 .stage.zoom .report-head { margin-bottom: 36px; }
 .peek { display: none; }
 /* Компактный вид в стекле: размер и место задаёт scrollScene.js (--peek-w) */
-.stage.zoom .peek { display: block; position: absolute; left: 0; top: 0; z-index: 2; width: var(--peek-w, 480px); transform: translate(-50%, -50%); font-size: calc(var(--peek-w, 480px) / 26); pointer-events: none; }
+.stage.zoom .peek { display: block; position: absolute; left: 0; top: 0; z-index: 2; width: var(--peek-w, 480px); font-size: calc(var(--peek-w, 480px) / 26); pointer-events: none; }
 .peek-h { font: 700 1.5em/1.1 var(--head); color: var(--white); letter-spacing: -0.02em; margin: 0 0 0.9em; text-align: center; }
 .peek ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em 1.1em; }
 .peek li { display: flex; align-items: center; gap: 0.6em; color: var(--white); font-weight: 600; line-height: 1.2; }

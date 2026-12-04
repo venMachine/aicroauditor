@@ -1,5 +1,6 @@
 // Маршруты отдельно от router.js: их импортирует и браузер, и серверный рендер (scripts/prerender.mjs)
 import { readToken } from './api'
+import { safeRedirect } from './authRedirect'
 // Новая главная грузится сразу, без отдельного чанка: на один сетевой запрос меньше до первого экрана
 import NewHome from './views/NewHome.vue'
 
@@ -24,6 +25,14 @@ export const routes = [
 
 export function installGuards(router) {
   router.beforeEach((to) => {
-    if (to.meta.auth && !readToken()) return { path: '/login', query: { redirect: to.fullPath } }
+    // Уже вошёл: вход и регистрация не нужны — сразу туда, куда шёл (например, к оплате), или в кабинет
+    if ((to.path === '/login' || to.path === '/register') && readToken()) {
+      return safeRedirect(to.query.redirect) || '/dashboard'
+    }
+    if (to.meta.auth && !readToken()) {
+      // «Купить» на главной: гостю сначала регистрация, потом обратно к оплате выбранного тарифа
+      if (to.path === '/pricing' && to.query.plan) return { path: '/register', query: { redirect: to.fullPath } }
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
   })
 }

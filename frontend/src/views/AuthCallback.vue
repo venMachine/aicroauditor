@@ -8,6 +8,7 @@
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from '../store'
+import { takeRedirect } from '../authRedirect'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,11 +21,13 @@ onMounted(async () => {
   // Убираем токен из адресной строки и истории
   window.history.replaceState(null, '', window.location.pathname)
 
+  // Адрес возврата забираем сразу, даже если вход не удался: иначе он сработает при следующем входе
+  const next = takeRedirect()
   if (!token) return router.replace('/login?error=google_auth_failed')
   store.setToken(token)
   try {
     await store.fetchProfile()
-    router.replace('/dashboard')
+    router.replace(next || '/dashboard')
   } catch {
     router.replace('/login?error=google_auth_failed')
   }
@@ -32,14 +35,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.auth-callback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-}
-.loading {
-  font-size: 1.2rem;
-  color: #636e72;
-}
+.auth-callback { display: flex; align-items: center; justify-content: center; min-height: 40vh; }
+.loading { font-size: 18px; color: var(--muted); }
 </style>

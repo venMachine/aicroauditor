@@ -1,93 +1,97 @@
 <template>
-  <div class="dashboard">
-    <div class="container">
-      <div class="dashboard-header">
-        <h1>{{ $t('dashboard.title') }}</h1>
-        <span class="credits-badge">{{ user?.credits ?? 0 }} {{ $t('dashboard.credits') }}</span>
-      </div>
+  <div class="wrap dash">
+    <header class="dash-head">
+      <h1 class="page-title">{{ t('dashboard.title') }}</h1>
+      <p v-if="user?.email" class="page-sub">{{ user.email }}</p>
+    </header>
 
-      <p v-if="paymentNotice" class="form-message success">{{ paymentNotice }}</p>
+    <p v-if="paymentNotice" class="note note-info" role="status">{{ paymentNotice }}</p>
 
-      <div class="card audit-form">
-        <h3>{{ $t('dashboard.audit_form.title') }}</h3>
-        <form @submit.prevent="runAudit" class="input-group">
+    <div class="dash-top">
+      <!-- Новый аудит -->
+      <section class="panel run" aria-labelledby="run-title">
+        <h2 id="run-title">{{ t('dashboard.audit_form.title') }}</h2>
+        <form class="run-form" @submit.prevent="runAudit">
+          <label for="run-url" class="sr-only">{{ t('dashboard.audit_form.label') }}</label>
           <input
-            type="text"
-            inputmode="url"
-            autocomplete="url"
-            v-model="url"
-            :placeholder="$t('dashboard.audit_form.placeholder')"
-            required
-            :disabled="loading"
+            id="run-url" ref="urlInput" v-model="url" class="input" type="text" inputmode="url" autocomplete="url"
+            :placeholder="t('dashboard.audit_form.placeholder')" required :disabled="loading"
           />
-          <button
-            type="submit"
-            class="btn btn-primary"
-            :disabled="loading || !user?.credits"
-          >
-            {{ loading ? $t('dashboard.audit_form.starting') : $t('dashboard.audit_form.analyze') }}
+          <button type="submit" class="btn btn-coral" :disabled="loading || !user?.credits">
+            {{ loading ? t('dashboard.audit_form.starting') : t('dashboard.audit_form.analyze') }}
           </button>
         </form>
-
-        <p v-if="errorMsg" class="form-message error" role="alert">{{ errorMsg }}</p>
-        <p class="hint">{{ $t('dashboard.audit_form.hint') }}</p>
-
-        <p v-if="user && user.credits === 0" class="warning">
-          {{ $t('dashboard.audit_form.no_credits') }}
-          <router-link to="/pricing">{{ $t('dashboard.audit_form.refill') }}</router-link>
+        <p v-if="errorMsg" class="note note-error" role="alert">{{ errorMsg }}</p>
+        <p v-if="user && user.credits === 0" class="no-credits">
+          {{ t('dashboard.audit_form.no_credits') }}
+          <router-link to="/pricing" class="link">{{ t('dashboard.audit_form.refill') }}</router-link>
         </p>
+        <p class="hint">{{ t('dashboard.audit_form.hint') }}</p>
+      </section>
+
+      <!-- Кредиты -->
+      <section class="panel credits" aria-labelledby="credits-title">
+        <h2 id="credits-title" class="credits-title">{{ t('dashboard.credits_title') }}</h2>
+        <p class="credits-num"><b class="tnum">{{ user?.credits ?? 0 }}</b> {{ t('dashboard.credits_word', user?.credits ?? 0) }}</p>
+        <p class="hint">{{ t('dashboard.credit_rule') }}</p>
+        <router-link to="/pricing" class="btn btn-line btn-sm">{{ t('dashboard.buy') }}</router-link>
+      </section>
+    </div>
+
+    <!-- История аудитов -->
+    <section class="panel history" aria-labelledby="history-title">
+      <div class="history-head">
+        <h2 id="history-title">{{ t('dashboard.history.title') }}</h2>
+        <span v-if="audits.length" class="count tnum">{{ t('dashboard.history.total') }}: {{ audits.length }}</span>
       </div>
 
-      <!-- ===== ИСТОРИЯ АУДИТОВ ===== -->
-      <div class="history-header">
-        <h2 class="history-title">{{ $t('dashboard.history.title') }}</h2>
-        <span class="audits-count">{{ $t('dashboard.history.total') }}: {{ audits.length }}</span>
+      <div v-if="audits.length === 0" class="empty">
+        <img
+          src="/landing/ai/icon-seo-240.webp" srcset="/landing/ai/icon-seo-240.webp 240w, /landing/ai/icon-seo-480.webp 480w"
+          sizes="160px" width="160" height="160" alt="" decoding="async"
+        />
+        <h3>{{ t('dashboard.history.empty') }}</h3>
+        <p class="hint">{{ t('dashboard.history.empty_hint') }}</p>
+        <button type="button" class="btn btn-coral" @click="focusUrl">{{ t('dashboard.history.first') }}</button>
       </div>
 
-      <div v-if="audits.length === 0" class="empty-state">
-        <p>{{ $t('dashboard.history.empty') }}</p>
-        <p class="hint">{{ $t('dashboard.history.empty_hint') }}</p>
-      </div>
-
-      <div v-for="audit in audits" :key="audit._id" class="card audit-item">
-        <div class="audit-header">
-          <div class="audit-info">
-            <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="audit-url">{{ audit.url }}</a>
-            <div class="audit-meta">
-              <span v-if="audit.status === 'processing'" class="status-pill processing">{{ $t('dashboard.history.status_processing') }}</span>
-              <span v-else-if="audit.status === 'failed'" class="status-pill failed">{{ $t('dashboard.history.status_failed') }}</span>
-              <span v-else class="audit-score">{{ $t('dashboard.history.score') }}: {{ audit.score ?? '—' }}/100</span>
-              <span class="audit-date">{{ formatDate(audit.createdAt) }}</span>
+      <ul v-else class="rows">
+        <li v-for="audit in audits" :key="audit._id" class="row">
+          <div class="row-main">
+            <a :href="audit.url" target="_blank" rel="noopener noreferrer" class="row-host">{{ host(audit.url) }}</a>
+            <div class="row-meta">
+              <span v-if="audit.status === 'processing'" class="pill pill-work">{{ t('dashboard.history.status_processing') }}</span>
+              <span v-else-if="audit.status === 'failed'" class="pill pill-fail">{{ t('dashboard.history.status_failed') }}</span>
+              <span v-else class="score tnum">{{ t('dashboard.history.score') }}: <b>{{ audit.score ?? '—' }}</b>/100</span>
+              <span class="date tnum">{{ formatDate(audit.createdAt) }}</span>
             </div>
           </div>
-          <div class="audit-actions">
-            <router-link :to="'/audit/' + audit._id" class="btn btn-outline btn-sm">{{ $t('dashboard.history.details') }}</router-link>
-            <button
-              v-if="audit.status !== 'processing' && audit.status !== 'failed'"
-              @click="downloadPDF(audit)"
-              class="btn btn-secondary btn-sm"
-              :disabled="pdfLoading === audit._id"
-            >{{ pdfLoading === audit._id ? '…' : $t('dashboard.history.pdf') }}</button>
-            <button
-              v-if="audit.status === 'failed'"
-              @click="retryAudit(audit)"
-              class="btn btn-primary btn-sm"
-              :disabled="retrying === audit._id"
-            >{{ retrying === audit._id ? '…' : $t('dashboard.history.retry') }}</button>
-            <button
-              v-if="audit.status !== 'processing'"
-              @click="deleteAudit(audit._id)"
-              class="btn btn-danger btn-sm"
-            >{{ $t('dashboard.history.delete') }}</button>
+
+          <div v-if="confirmId === audit._id" class="row-actions confirm" role="group" :aria-label="t('dashboard.history.delete_confirm')">
+            <span class="confirm-text">{{ t('dashboard.history.delete_confirm') }}</span>
+            <button type="button" class="btn-quiet is-danger" :disabled="deleting" @click="deleteAudit(audit._id)">{{ t('dashboard.history.delete_yes') }}</button>
+            <button type="button" class="btn-quiet" @click="confirmId = null">{{ t('dashboard.history.delete_no') }}</button>
           </div>
-        </div>
-      </div>
-    </div>
+          <div v-else class="row-actions">
+            <button
+              v-if="audit.status === 'failed'" type="button" class="btn btn-coral btn-sm"
+              :disabled="retrying === audit._id" @click="retryAudit(audit)"
+            >{{ retrying === audit._id ? '…' : t('dashboard.history.retry') }}</button>
+            <router-link v-else :to="'/audit/' + audit._id" class="btn btn-line btn-sm">{{ t('dashboard.history.details') }}</router-link>
+            <button
+              v-if="audit.status === 'done'" type="button" class="btn btn-line btn-sm"
+              :disabled="pdfLoading === audit._id" @click="downloadPDF(audit)"
+            >{{ pdfLoading === audit._id ? '…' : t('dashboard.history.pdf') }}</button>
+            <button v-if="audit.status !== 'processing'" type="button" class="btn-quiet" @click="confirmId = audit._id">{{ t('dashboard.history.delete') }}</button>
+          </div>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import axios from 'axios'
 import { useStore } from '../store'
 import { useRoute, useRouter } from 'vue-router'
@@ -147,14 +151,38 @@ const retryAudit = async (audit) => {
   }
 }
 
+// «Удалить» — тихая кнопка, подтверждение прямо в строке, без системного окна
+const confirmId = ref(null)
+const deleting = ref(false)
 const deleteAudit = async (id) => {
-  if (!confirm(t('dashboard.history.delete_confirm'))) return
   errorMsg.value = ''
+  deleting.value = true
   try {
     await axios.delete(`/api/audit/${id}`)
     await store.fetchAudits()
+    confirmId.value = null
   } catch (err) {
     errorMsg.value = t('dashboard.history.delete_error') + ': ' + apiErrorMessage(err, t)
+  } finally {
+    deleting.value = false
+  }
+}
+
+// «Проверить первый сайт»: к полю адреса
+const urlInput = ref(null)
+const focusUrl = async () => {
+  await nextTick()
+  urlInput.value?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  urlInput.value?.focus({ preventScroll: true })
+}
+
+// В списке — домен и путь без протокола и www
+const host = (u) => {
+  try {
+    const x = new URL(u)
+    return x.host.replace(/^www\./, '') + (x.pathname !== '/' ? x.pathname : '')
+  } catch {
+    return u
   }
 }
 
@@ -222,264 +250,60 @@ onUnmounted(() => {
 })
 </script>
 
-<style lang="scss" scoped>
-.dashboard { padding: 40px 0; }
+<style scoped>
+.dash { display: grid; gap: 24px; }
+.dash-head { margin-bottom: 8px; }
+.dash-head .page-sub { overflow-wrap: anywhere; }
+.dash-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 24px; }
 
-.dashboard-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 32px;
-  flex-wrap: wrap;
-  gap: 16px;
+.run { display: grid; gap: 18px; align-content: start; }
+.run-form { display: flex; gap: 12px; }
+.run-form .input { flex: 1; }
+.no-credits { color: var(--ink-2); }
+.hint { color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+.credits { display: grid; gap: 12px; align-content: start; justify-items: start; }
+.credits-title { font: 600 15px/1.2 var(--text) !important; color: var(--muted); letter-spacing: 0; }
+.credits-num { display: flex; align-items: baseline; gap: 10px; font: 500 20px/1.2 var(--head); color: var(--ink-2); }
+.credits-num b { font: 700 clamp(40px, 4vw, 56px)/1 var(--head); letter-spacing: -0.03em; color: var(--ultra); }
+.credits .btn { margin-top: 6px; }
+
+.history-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
+.count { color: var(--muted); font-size: 15px; white-space: nowrap; }
+
+.empty { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 16px 0 8px; }
+.empty img { width: 160px; height: 160px; }
+.empty h3 { font-size: 22px; }
+.empty .hint { max-width: 420px; }
+.empty .btn { margin-top: 8px; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; border-top: 1px solid var(--line); }
+.row:last-child { padding-bottom: 0; }
+.row-main { display: grid; gap: 6px; }
+.row-host { font: 500 18px/1.3 var(--head); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.row-host:hover { color: var(--ultra); }
+.row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-size: 15px; }
+.score b { color: var(--ultra); font-weight: 700; }
+.pill { padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.pill-work { background: rgba(47, 47, 228, 0.1); color: var(--ultra-deep); }
+.pill-fail { background: rgba(255, 90, 60, 0.12); color: var(--coral-ink); }
+
+.row-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.confirm-text { font-size: 15px; color: var(--ink-2); margin-right: 4px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .dash-top { grid-template-columns: 1fr; }
 }
-
-.credits-badge {
-  background: $light;
-  padding: 8px 20px;
-  border-radius: 24px;
-  font-weight: 600;
-}
-
-.audit-form {
-  margin-bottom: 32px;
-  .warning {
-    margin-top: 12px;
-    color: $danger;
-    font-size: 0.9rem;
-  }
-}
-
-.analyzing-info {
-  margin-top: 16px;
-  padding: 16px 20px;
-  background: $light;
-  border-radius: 12px;
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  border: 1px solid rgba($primary, 0.15);
-}
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border: 4px solid #e9ecef;
-  border-top-color: $primary;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  margin-top: 2px;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.analyzing-text {
-  flex: 1;
-}
-
-.analyzing-title {
-  font-weight: 600;
-  font-size: 1rem;
-  color: $dark;
-  margin: 0 0 4px 0;
-}
-
-.analyzing-desc {
-  font-size: 0.9rem;
-  color: $gray;
-  margin: 0 0 2px 0;
-}
-
-.analyzing-progress {
-  font-size: 0.8rem;
-  color: $gray;
-  margin: 0;
-}
-
-.history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.history-title {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
-}
-
-.audits-count {
-  font-size: 0.85rem;
-  color: $gray;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 40px 0;
-  color: $gray;
-  .hint {
-    font-size: 0.9rem;
-    margin-top: 4px;
-  }
-}
-
-.audit-item {
-  margin-bottom: 16px;
-  padding: 16px 20px;
-  transition: $transition;
-
-  &:hover {
-    box-shadow: $shadow;
-  }
-}
-
-.audit-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.audit-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 150px;
-}
-
-.audit-url {
-  font-weight: 500;
-  color: $primary;
-  text-decoration: none;
-  font-size: 0.95rem;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-.audit-meta {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.audit-score {
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.audit-date {
-  font-size: 0.8rem;
-  color: $gray;
-}
-
-.audit-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.btn-sm {
-  padding: 6px 14px;
-  font-size: 0.8rem;
-  border-radius: 8px;
-}
-
-.btn-secondary {
-  background: $secondary;
-  color: white;
-  border: none;
-  cursor: pointer;
-  transition: $transition;
-
-  &:hover {
-    background: darken($secondary, 10%);
-    transform: translateY(-2px);
-  }
-}
-
-.btn-danger {
-  background: $danger;
-  color: white;
-  border: none;
-  cursor: pointer;
-  transition: $transition;
-
-  &:hover {
-    background: darken($danger, 10%);
-    transform: translateY(-2px);
-  }
-}
-
-@media (max-width: 768px) {
-  .dashboard { padding: 20px 12px; }
-
-  .dashboard-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    text-align: center;
-  }
-
-  .audit-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .audit-actions {
-    justify-content: flex-start;
-  }
-
-  .audit-info {
-    align-items: center;
-    text-align: center;
-  }
-
-  .audit-meta {
-    justify-content: center;
-  }
-
-  .btn-sm {
-    padding: 6px 12px;
-    font-size: 0.75rem;
-  }
-
-  .analyzing-info {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-
-}
-
-@media (max-width: 480px) {
-  .audit-actions {
-    flex-direction: column;
-  }
-
-  .audit-actions .btn-sm {
-    width: 100%;
-    text-align: center;
-  }
-}
-
-.status-pill {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: 600;
-
-  &.processing { background: #eef0ff; color: #6c5ce7; }
-  &.failed { background: #ffecec; color: #d63031; }
+@media (max-width: 640px) {
+  .dash { gap: 16px; }
+  .dash-top { gap: 16px; }
+  .run-form { flex-direction: column; }
+  .run-form .input { flex: none; }
+  .row { flex-direction: column; align-items: stretch; gap: 14px; }
+  .row-actions { flex-wrap: wrap; }
+  .confirm-text { flex-basis: 100%; }
 }
 </style>

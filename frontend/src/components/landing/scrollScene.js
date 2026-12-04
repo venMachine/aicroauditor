@@ -35,36 +35,52 @@ export async function setupScene({ stage, media, layer, glints, text, report, pe
 
   stage.classList.add('zoom')
   const point = () => lensPoint(media.getBoundingClientRect())
-  const clip = (r) => () => { const p = point(); return `circle(${typeof r === 'function' ? r(p) : r}px at ${p.x}px ${p.y}px)` }
   const diag = () => Math.hypot(window.innerWidth, window.innerHeight)
   // Радиус стекла в середине сцены: не больше 1,55 радиуса линзы и не заходит под шапку
   const HEADER = 76
   const glassR = p => Math.max(120, Math.min(p.r * 1.55, p.y - HEADER - 12))
   // Компактный список вписан в круг: квадрат со стороной R·√2, минус ~8% радиуса на отступ от оправы
-  const placePeek = () => {
+  const placePeek = (p = point()) => {
     if (!peek) return
-    const p = point()
     const w = Math.round(glassR(p) * 1.28)
     peek.style.left = `${p.x}px`
     peek.style.top = `${p.y}px`
     peek.style.setProperty('--peek-w', `${w}px`)
   }
   placePeek()
+  // Центр круга и компактного списка считаются в один момент: иначе после загрузки шрифтов и картинок они расходятся.
+  // Ставим список только на первом отрезке (лупа ещё не увеличена), дальше лупа масштабируется и точка смещается.
+  const clip = (r, withPeek = false) => () => {
+    const p = point()
+    if (withPeek) placePeek(p)
+    return `circle(${typeof r === 'function' ? r(p) : r}px at ${p.x}px ${p.y}px)`
+  }
 
-  // Прокрутка: лупа приближается, сквозь её стекло проступает блок «Что в отчёте», затем он заполняет экран
+  // Прокрутка: лупа приближается, сквозь её стекло проступает блок «Что в отчёте», затем он заполняет экран.
+  // Правило: текст никогда не режется краем круга и нет кадров с пустым экраном.
+  // 1) Компактный список растёт вместе с кругом (масштаб = радиус / радиус стекла): его полудиагональ ~0,71 R < R.
+  // 2) Круг раскрывается до углов экрана, компактный список всё это время виден в центре.
+  // 3) Когда круг закрыл экран, компактный список сменяется полной сеткой (перекрёстно, без паузы).
+  const inner = report.querySelector('.report-inner')
+  const farCorner = () => {
+    const p = point()
+    return Math.max(...[[0, 0], [window.innerWidth, 0], [0, window.innerHeight], [window.innerWidth, window.innerHeight]].map(([x, y]) => Math.hypot(x - p.x, y - p.y))) + 2
+  }
+  if (peek) gsap.set(peek, { x: 0, y: 0, xPercent: -50, yPercent: -50, transformOrigin: '50% 50%' }) // центр блока — в точке линзы
+
   const tl = gsap.timeline({
     defaults: { ease: 'none' },
     scrollTrigger: { trigger: stage, start: 'top top', end: '+=150%', scrub: 0.6, pin: true, invalidateOnRefresh: true }
   })
   tl.fromTo(media, { scale: 1, transformOrigin: () => { const p = point(); return `${p.x}px ${p.y}px` } }, { scale: 1.7, duration: 0.5 }, 0)
     .to(text, { opacity: 0, y: -50, duration: 0.25 }, 0)
-    .fromTo(report, { clipPath: clip(0) }, { clipPath: clip(glassR), duration: 0.5 }, 0)
-    // В стекле — компактный список; полная сетка проявляется, когда круг раскрывается на весь экран
-    .fromTo(report.querySelector('.report-inner'), { scale: 1.12, opacity: 0 }, { scale: 1, duration: 1 }, 0)
-    .to(report.querySelector('.report-inner'), { opacity: 1, duration: 0.2 }, 0.55)
-    .fromTo(peek, { opacity: 1 }, { opacity: 0, duration: 0.15 }, 0.5)
-    .to(media, { scale: 2.8, opacity: 0, duration: 0.5 }, 0.5)
-    .to(report, { clipPath: () => { const p = point(); return `circle(${diag()}px at ${p.x}px ${p.y}px)` }, duration: 0.5 }, 0.5)
+    .fromTo(report, { clipPath: clip(0, true) }, { clipPath: clip(glassR, true), duration: 0.5 }, 0)
+    .fromTo(peek, { scale: 0.001, opacity: 0 }, { scale: 1, duration: 0.5 }, 0)
+    .to(peek, { opacity: 1, duration: 0.15 }, 0.05)
+    .to(media, { scale: 2.8, opacity: 0, duration: 0.3 }, 0.5)
+    .to(report, { clipPath: clip(farCorner), duration: 0.25 }, 0.5)
+    .to(peek, { opacity: 0, scale: 1.08, duration: 0.08 }, 0.75)
+    .fromTo(inner, { scale: 0.96, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.15 }, 0.77)
 
   // Параллакс за курсором: картинка, блики и текст сдвигаются с разной силой (только пока сцена в начале)
   let tx = 0; let ty = 0; let cx = 0; let cy = 0; let raf = 0
@@ -81,11 +97,9 @@ export async function setupScene({ stage, media, layer, glints, text, report, pe
     raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(step) : 0
   }
   stage.addEventListener('pointermove', onMove)
-  ScrollTrigger.addEventListener('refresh', placePeek)
 
   return () => {
     stage.removeEventListener('pointermove', onMove)
-    ScrollTrigger.removeEventListener('refresh', placePeek)
     cancelAnimationFrame(raf)
     tl.scrollTrigger?.kill()
     tl.kill()

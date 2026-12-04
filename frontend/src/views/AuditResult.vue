@@ -143,10 +143,9 @@
                   <p>{{ sec.ssl?.isValid ? t('report.security.valid') : t('report.security.invalid') }}</p>
                   <p v-if="sec.ssl?.expiresIn != null" class="muted">{{ t('report.security.days', { n: sec.ssl.expiresIn }) }}</p>
                 </div>
-                <div v-if="sec.vulnerabilities">
-                  <h3>{{ t('report.security.headers') }}</h3>
-                  <p>{{ sec.vulnerabilities.headers?.status }}</p>
-                  <p class="muted">{{ sec.vulnerabilities.cookies?.status }}</p>
+                <div v-if="sec.vulnerabilities?.cookies">
+                  <h3>{{ t('report.security.cookies') }}</h3>
+                  <p>{{ sec.vulnerabilities.cookies.status }}</p>
                 </div>
                 <div>
                   <h3>{{ t('report.security.policy') }}</h3>
@@ -154,6 +153,16 @@
                   <a v-if="sec.privacyPolicy?.url" :href="sec.privacyPolicy.url" target="_blank" rel="noopener noreferrer nofollow">{{ t('report.security.open') }}</a>
                 </div>
               </div>
+              <template v-if="secHeaders.length">
+                <h3 class="sub-h">{{ t('report.security.headersList') }}</h3>
+                <ul class="hdr-list">
+                  <li v-for="h in secHeaders" :key="h.name" :class="h.present ? 'is-yes' : 'is-no'">
+                    <span class="hdr-mark">{{ h.present ? t('report.security.yes') : t('report.security.no') }}</span>
+                    <code class="hdr-name">{{ h.name }}</code>
+                    <span class="hdr-purpose">{{ h.purpose }}</span>
+                  </li>
+                </ul>
+              </template>
               <template v-if="sec.summary.recommendations?.length">
                 <h3 class="sub-h">{{ t('report.security.recs') }}</h3>
                 <ul class="recs"><li v-for="r in sec.summary.recommendations" :key="r">{{ r }}</li></ul>
@@ -206,6 +215,8 @@ import axios from 'axios'
 import '../components/landing/ai.css'
 import { useStore } from '../store'
 import { downloadAuditPdf, downloadSharedPdf, apiErrorMessage } from '../api'
+import { toMs, formatMetric, metricName, METRIC_KEYS } from '../utils/metricFormat'
+import { headerRows } from '../utils/securityHeaders'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -225,6 +236,7 @@ const report = computed(() => {
   return r && Object.keys(r).length ? r : null
 })
 const sec = computed(() => report.value?.security_audit || null)
+const secHeaders = computed(() => headerRows(sec.value, audit.value?.url, locale.value === 'en' ? 'en' : 'ru'))
 const domain = computed(() => (audit.value?.url || '').replace(/^https?:\/\//, '').replace(/\/$/, ''))
 const score = computed(() => (typeof audit.value?.score === 'number' ? Math.round(audit.value.score) : null))
 const ringLen = 2 * Math.PI * 60
@@ -258,29 +270,25 @@ const forecastRows = computed(() => {
   return [['traffic', f.traffic_growth], ['conversion', f.conversion_growth], ['timeline', f.timeline]].filter(([, v]) => v).map(([key, v]) => ({ key, value: str(v) }))
 })
 
-// Метрики: значение, состояние относительно норм Google
-const parseMs = v => {
-  if (v == null) return null
-  const s = String(v).replace(',', '.').replace(/ /g, ' ')
-  const n = parseFloat(s)
-  if (!Number.isFinite(n)) return null
-  return /мс|ms/i.test(s) ? n : /\bс\b|s\b|сек/i.test(s) ? n * 1000 : n
-}
+// Метрики: единый формат (LCP и FCP в секундах, INP и TTFB в миллисекундах), состояние относительно норм Google.
+// TTFB: field — реальные пользователи (CrUX), иначе лабораторный ответ сервера без сетевой задержки (норма Lighthouse 600 мс)
+const SCORE_KEYS = ['performance', 'accessibility', 'bestPractices', 'seo']
 const metricRows = computed(() => {
   const m = audit.value?.metrics || {}
-  const none = v => v == null || v === 'нет данных' || v === ''
-  const scoreRow = (key, name) => ({ key, name, display: none(m[key]) ? '—' : `${m[key]}/100`, state: none(m[key]) ? 'none' : m[key] >= 90 ? 'good' : m[key] >= 50 ? 'mid' : 'bad', norm: t('report.norms.score') })
-  const timeRow = (key, name, good, poor) => {
-    const ms = none(m[key]) ? null : parseMs(m[key])
-    return { key, name, display: none(m[key]) ? '—' : String(m[key]), state: ms == null ? 'none' : ms <= good ? 'good' : ms <= poor ? 'mid' : 'bad', norm: t(`report.norms.${key}`) }
-  }
-  const cls = none(m.cls) ? null : parseFloat(String(m.cls).replace(',', '.'))
-  return [
-    scoreRow('performance', 'Performance'), scoreRow('accessibility', 'Accessibility'), scoreRow('bestPractices', 'Best Practices'), scoreRow('seo', 'SEO (Lighthouse)'),
-    timeRow('lcp', 'LCP', 2500, 4000),
-    { key: 'cls', name: 'CLS', display: none(m.cls) ? '—' : String(m.cls), state: cls == null ? 'none' : cls <= 0.1 ? 'good' : cls <= 0.25 ? 'mid' : 'bad', norm: t('report.norms.cls') },
-    timeRow('inp', 'INP', 200, 500), timeRow('ttfb', 'TTFB', 800, 1800), timeRow('fcp', 'FCP', 1800, 3000)
-  ]
+  const lang = locale.value === 'en' ? 'en' : 'ru'
+  const field = m.ttfbSource === 'field'
+  const limits = { lcp: [2500, 4000], inp: [200, 500], ttfb: field ? [800, 1800] : [600, 1800], fcp: [1800, 3000] }
+  return METRIC_KEYS.map(key => {
+    const display = formatMetric(key, m[key], lang)
+    let state = 'none'
+    if (display != null) {
+      if (SCORE_KEYS.includes(key)) state = m[key] >= 90 ? 'good' : m[key] >= 50 ? 'mid' : 'bad'
+      else if (key === 'cls') { const c = parseFloat(String(m.cls).replace(',', '.')); state = c <= 0.1 ? 'good' : c <= 0.25 ? 'mid' : 'bad' }
+      else { const ms = toMs(m[key]); const [good, poor] = limits[key]; state = ms <= good ? 'good' : ms <= poor ? 'mid' : 'bad' }
+    }
+    const norm = SCORE_KEYS.includes(key) ? 'score' : key === 'ttfb' && !field ? 'ttfbLab' : key
+    return { key, name: metricName(key, lang, m.ttfbSource), display: display ?? '—', state, norm: t(`report.norms.${norm}`) }
+  })
 })
 
 const sections = computed(() => [
@@ -529,6 +537,17 @@ watch(() => [route.params.id, route.params.token], () => { stopPolling(); audit.
 .m-none .m-state { color: var(--muted); }
 
 /* Безопасность */
+.hdr-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.hdr-list li { display: grid; grid-template-columns: 56px minmax(0, max-content) minmax(0, 1fr); align-items: baseline; gap: 6px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.hdr-mark { justify-self: start; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.is-yes .hdr-mark { background: rgba(47, 47, 228, 0.08); color: var(--ultra); }
+.is-no .hdr-mark { background: rgba(255, 90, 60, 0.12); color: #c8331a; }
+.hdr-name { font: 500 15px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
+.hdr-purpose { color: var(--ink-2); font-size: 15px; }
+@media (max-width: 560px) {
+  .hdr-list li { grid-template-columns: 56px minmax(0, 1fr); }
+  .hdr-purpose { grid-column: 2; }
+}
 .sec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; margin-top: 18px; }
 .sec-grid > div { padding: 18px; border-radius: 18px; background: var(--mist); }
 /* Unbounded широкий: «Конфиденциальности» не влезало в узкую карточку. Переносы по языку страницы (lang у .report-page) */

@@ -23,7 +23,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import '../components/landing/ai.css'
@@ -47,6 +48,18 @@ const pay = async (plan) => {
     loading.value = ''
   }
 }
+
+// «Купить» на главной ведёт сюда с ?plan=… — сразу к оплате. Параметр убираем до перехода,
+// чтобы «Назад» со страницы ЮKassa не создал второй платёж.
+const route = useRoute()
+const router = useRouter()
+onMounted(() => {
+  const plan = route.query.plan
+  if (typeof plan === 'string' && plans.some(p => p.key === plan)) {
+    router.replace({ path: '/pricing' })
+    pay(plan)
+  }
+})
 </script>
 
 <style scoped>
