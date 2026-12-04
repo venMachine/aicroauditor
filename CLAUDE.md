@@ -50,6 +50,8 @@ backend/
   services/aiService.js   вызов модели (response_format: json_schema, AbortController), без своих повторов
   services/auditPrompt.js промпт: один шаблон с параметром языка, PAGE_DATA отдельным JSON-блоком (до ~4000 симв.), JSON-схема ответа
   services/pageFacts.js   факты страницы для промпта (выполняется в браузере): H1–H3, первый экран и CTA, формы, цены, контакты, доверие, картинки, ссылки, OG, schema. Текст блоков `content-visibility: auto` вне экрана берётся из textContent (innerText их пропускает), страница при этом не меняется
+  utils/metricFormat.js   подписи и единицы метрик скорости (0,3 с; 120 мс), TTFB: field (CrUX) или lab (без сетевой задержки)
+  utils/securityHeaders.js строки заголовков безопасности «есть/нет» для отчёта и PDF
   utils/subscores.js      подоценки (конверсия, UX, SEO, скорость, безопасность) — один источник для API (поле `subscores`) и PDF
   utils/reportCheck.js    проверка ответа по схеме, запрет цифр без источника, общая оценка по весам, раскладка в формат страницы и PDF
   services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
@@ -64,12 +66,14 @@ backend/
 frontend/src/
   api.js                  axios: токен, перехват 401, коды ошибок → тексты, скачивание PDF
   store.js                Pinia: token, user, audits
-  routes.js / router.js   маршруты (routes.js общий для браузера и SSR), защита meta.auth, meta.bare — страница без старых шапки/подвала, 404
+  routes.js / router.js   маршруты (routes.js общий для браузера и SSR), защита meta.auth, meta.bare — страница со своими шапкой и подвалом (главная, отчёт), вошедшего с /login и /register уводит в кабинет или по ?redirect
   entry-server.js         серверный рендер для пререндера главной
   views/                  NewHome (главная «/»), Login, Register, AuthCallback, Dashboard, AuditResult (отчёт /audit/:id и публичный /r/:token), Pricing, юр. страницы, NotFound
   components/landing/     ai.css (токены), fonts.css (шрифты), UrlForm, FindingsMarquee, SampleReport (пример отчёта), scrollScene.js (сцена лупы)
   data/sampleReport.json  слепок аудита aicroauditor.com для блока «Пример отчёта» (тексты без правок) и его shareToken
-  components/             Navbar, Footer (старые страницы)
+  components/site/        внутренние страницы в стиле главной: SiteHeader, SiteFooter, site.css (карточки .panel, поля, кнопки .btn-off и .btn-quiet), AuthCard (вход и регистрация), DocPage (оферта, политика, реквизиты, контакты)
+  authRedirect.js         возврат после входа (?redirect, для Google — sessionStorage), только свои пути
+  utils/                  metricFormat, securityHeaders — копии backend/utils для страницы отчёта
 frontend/scripts/prerender.mjs  после vite build рендерит «/» в dist/home.html и добавляет предзагрузку шрифтов
 frontend/public/landing/ai/     ИИ-визуалы (AVIF/WebP); исходники PNG вне репозитория: ../ai-cro-auditor-design-src/
   locales/ru.json, en.json  ключи в обоих файлах должны совпадать
@@ -173,3 +177,4 @@ Puppeteer на Linux требует системные библиотеки Chro
 - Стоимость аудита зависит от моделей и лимитов в env. Фактическая цена каждого вызова (`cost_rub`) пишется в лог и в `Audit.aiAttempts`.
 - Юридические тексты (оферта, политика, реквизиты) не проверялись юристом.
 - В `.kimi-code/AGENTS.md` лежат заметки другого ассистента: проект был приостановлен, а авторизация, кредиты и AI-отчёты переиспользованы в SellerPulse.
+- Тексты локалей с «@» пишите как `{'@'}`: иначе vue-i18n падает и страница не рисуется (так ломалась /privacy).
