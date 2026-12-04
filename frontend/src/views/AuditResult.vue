@@ -1,5 +1,5 @@
 <template>
-  <div class="ai report-page">
+  <div class="ai report-page" :lang="locale">
     <!-- Верхняя панель -->
     <header class="bar">
       <div class="wrap bar-row">
@@ -415,8 +415,14 @@ const revoke = async () => {
   }
 }
 
-onMounted(() => load())
-onUnmounted(() => { unmounted = true; stopPolling(); tocObserver?.disconnect() })
+// Отчёты (в том числе публичные /r/:token) не индексируем
+const robotsMeta = typeof document !== 'undefined' ? document.querySelector('meta[name="robots"]') : null
+const robotsBefore = robotsMeta?.getAttribute('content')
+onMounted(() => { robotsMeta?.setAttribute('content', 'noindex, nofollow'); load() })
+onUnmounted(() => {
+  unmounted = true; stopPolling(); tocObserver?.disconnect()
+  if (robotsMeta && robotsBefore != null) robotsMeta.setAttribute('content', robotsBefore)
+})
 watch(() => [route.params.id, route.params.token], () => { stopPolling(); audit.value = null; shareUrl.value = ''; load() })
 </script>
 
@@ -523,9 +529,10 @@ watch(() => [route.params.id, route.params.token], () => { stopPolling(); audit.
 .m-none .m-state { color: var(--muted); }
 
 /* Безопасность */
-.sec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+.sec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; margin-top: 18px; }
 .sec-grid > div { padding: 18px; border-radius: 18px; background: var(--mist); }
-.sec-grid h3 { font-size: 16px; margin-bottom: 8px; }
+/* Unbounded широкий: «Конфиденциальности» не влезало в узкую карточку. Переносы по языку страницы (lang у .report-page) */
+.sec-grid h3 { font-size: 15px; margin-bottom: 8px; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
 .sec-grid p { color: var(--ink-2); font-size: 15px; }
 .sec-grid a { color: var(--ultra); font-size: 15px; }
 .muted { color: var(--muted); font-size: 14px; margin-top: 4px; }
@@ -542,10 +549,10 @@ watch(() => [route.params.id, route.params.token], () => { stopPolling(); audit.
   .body-grid { grid-template-columns: 1fr; gap: 20px; }
   .toc { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; margin: 0 calc(-1 * max(24px, 4vw)); padding-left: max(24px, 4vw); background: var(--mist); scrollbar-width: none; }
   .toc a { flex: none; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
-  .metrics, .sec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .metrics, .sec-grid { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: 1fr; }
   .subs li { grid-template-columns: 96px minmax(0, 1fr) 28px; }
   .forecast { grid-template-columns: 1fr; gap: 4px; }
   .forecast dd { margin-bottom: 10px; }

@@ -71,6 +71,9 @@
 
     <FindingsMarquee />
 
+    <!-- Пример отчёта -->
+    <SampleReport />
+
     <!-- Как проходит аудит -->
     <section class="steps-sec" aria-labelledby="steps-h">
       <div class="wrap">
@@ -184,6 +187,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import '../components/landing/ai.css'
 import UrlForm from '../components/landing/UrlForm.vue'
 import FindingsMarquee from '../components/landing/FindingsMarquee.vue'
+import SampleReport from '../components/landing/SampleReport.vue'
 
 const set = (name, widths, ext) => widths.map(w => `/landing/ai/${name}-${w}.${ext} ${w}w`).join(', ')
 
