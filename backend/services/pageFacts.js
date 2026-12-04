@@ -69,7 +69,19 @@ function extractFacts() {
   })
 
   // ===== Текст страницы: цены, контакты, доверие =====
-  const body = clean(document.body?.innerText || '')
+  // Блоки с content-visibility: auto вне экрана браузер не отрисовывает, и innerText их пропускает
+  // (так терялись цены и FAQ ниже первого экрана). Страницу не трогаем: принудительная отрисовка
+  // меняет запомненную высоту блоков и скриншоты. Текст пропущенных блоков берём из textContent.
+  const skippedText = []
+  for (const el of document.querySelectorAll('body *')) {
+    if (getComputedStyle(el).contentVisibility !== 'auto') continue
+    if (skippedText.some(s => s.el.contains(el))) continue
+    if (clean(el.innerText)) continue // блок отрисован, его текст уже есть в innerText
+    const copy = el.cloneNode(true)
+    copy.querySelectorAll('script, style, noscript, template').forEach(n => n.remove())
+    skippedText.push({ el, text: copy.textContent })
+  }
+  const body = clean((document.body?.innerText || '') + ' ' + skippedText.map(s => s.text).join(' '))
   const priceRe = /(?:от\s*)?\d{1,3}(?:[   ]?\d{3})*(?:[.,]\d{1,2})?\s?(?:₽|руб\.?|р\.)/gi
   const priceExamples = Array.from(new Set(body.match(priceRe) || [])).slice(0, 5)
   const hrefs = Array.from(document.querySelectorAll('a[href]')).map(a => a.getAttribute('href') || '')
