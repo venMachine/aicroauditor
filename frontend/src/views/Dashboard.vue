@@ -17,15 +17,16 @@
             id="run-url" ref="urlInput" v-model="url" class="input" type="text" inputmode="url" autocomplete="url"
             :placeholder="t('dashboard.audit_form.placeholder')" required :disabled="loading"
           />
-          <button type="submit" class="btn btn-coral" :disabled="loading || !user?.credits">
+          <!-- Нет кредитов: главная кнопка — покупка, «Анализировать» серая и неактивная -->
+          <button type="submit" :class="['btn', noCredits ? 'btn-off' : 'btn-coral']" :disabled="loading || noCredits">
             {{ loading ? t('dashboard.audit_form.starting') : t('dashboard.audit_form.analyze') }}
           </button>
         </form>
         <p v-if="errorMsg" class="note note-error" role="alert">{{ errorMsg }}</p>
-        <p v-if="user && user.credits === 0" class="no-credits">
-          {{ t('dashboard.audit_form.no_credits') }}
-          <router-link to="/pricing" class="link">{{ t('dashboard.audit_form.refill') }}</router-link>
-        </p>
+        <div v-if="noCredits" class="no-credits">
+          <p>{{ t('dashboard.audit_form.no_credits') }}</p>
+          <router-link to="/pricing" class="btn btn-coral">{{ t('dashboard.buy') }}</router-link>
+        </div>
         <p class="hint">{{ t('dashboard.audit_form.hint') }}</p>
       </section>
 
@@ -34,7 +35,7 @@
         <h2 id="credits-title" class="credits-title">{{ t('dashboard.credits_title') }}</h2>
         <p class="credits-num"><b class="tnum">{{ user?.credits ?? 0 }}</b> {{ t('dashboard.credits_word', user?.credits ?? 0) }}</p>
         <p class="hint">{{ t('dashboard.credit_rule') }}</p>
-        <router-link to="/pricing" class="btn btn-line btn-sm">{{ t('dashboard.buy') }}</router-link>
+        <router-link v-if="!noCredits" to="/pricing" class="btn btn-line btn-sm">{{ t('dashboard.buy') }}</router-link>
       </section>
     </div>
 
@@ -47,8 +48,8 @@
 
       <div v-if="audits.length === 0" class="empty">
         <img
-          src="/landing/ai/icon-seo-240.webp" srcset="/landing/ai/icon-seo-240.webp 240w, /landing/ai/icon-seo-480.webp 480w"
-          sizes="160px" width="160" height="160" alt="" decoding="async"
+          src="/landing/ai/lens-240.webp" srcset="/landing/ai/lens-240.webp 240w, /landing/ai/lens-480.webp 480w"
+          sizes="200px" width="200" height="200" alt="" decoding="async"
         />
         <h3>{{ t('dashboard.history.empty') }}</h3>
         <p class="hint">{{ t('dashboard.history.empty_hint') }}</p>
@@ -69,7 +70,7 @@
 
           <div v-if="confirmId === audit._id" class="row-actions confirm" role="group" :aria-label="t('dashboard.history.delete_confirm')">
             <span class="confirm-text">{{ t('dashboard.history.delete_confirm') }}</span>
-            <button type="button" class="btn-quiet is-danger" :disabled="deleting" @click="deleteAudit(audit._id)">{{ t('dashboard.history.delete_yes') }}</button>
+            <button type="button" class="btn btn-coral btn-sm" :disabled="deleting" @click="deleteAudit(audit._id)">{{ t('dashboard.history.delete_yes') }}</button>
             <button type="button" class="btn-quiet" @click="confirmId = null">{{ t('dashboard.history.delete_no') }}</button>
           </div>
           <div v-else class="row-actions">
@@ -109,6 +110,7 @@ const paymentNotice = ref('')
 const pdfLoading = ref(null)
 const user = computed(() => store.user)
 const audits = computed(() => store.audits)
+const noCredits = computed(() => !!user.value && !user.value.credits)
 
 let pollTimer = null
 let unmounted = false
@@ -259,7 +261,7 @@ onUnmounted(() => {
 .run { display: grid; gap: 18px; align-content: start; }
 .run-form { display: flex; gap: 12px; }
 .run-form .input { flex: 1; }
-.no-credits { color: var(--ink-2); }
+.no-credits { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; color: var(--ink-2); }
 .hint { color: var(--muted); font-size: 15px; line-height: 1.5; }
 
 .credits { display: grid; gap: 12px; align-content: start; justify-items: start; }
@@ -272,7 +274,7 @@ onUnmounted(() => {
 .count { color: var(--muted); font-size: 15px; white-space: nowrap; }
 
 .empty { display: grid; justify-items: center; text-align: center; gap: 12px; padding: 16px 0 8px; }
-.empty img { width: 160px; height: 160px; }
+.empty img { width: 200px; height: 200px; border-radius: 24px; margin-bottom: 8px; }
 .empty h3 { font-size: 22px; }
 .empty .hint { max-width: 420px; }
 .empty .btn { margin-top: 8px; }
@@ -290,7 +292,8 @@ onUnmounted(() => {
 .pill-fail { background: rgba(255, 90, 60, 0.12); color: var(--coral-ink); }
 
 .row-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.confirm-text { font-size: 15px; color: var(--ink-2); margin-right: 4px; }
+.confirm { gap: 12px; }
+.confirm-text { font-size: 15px; color: var(--ink-2); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -302,8 +305,10 @@ onUnmounted(() => {
   .dash-top { gap: 16px; }
   .run-form { flex-direction: column; }
   .run-form .input { flex: none; }
+  .no-credits .btn { width: 100%; }
   .row { flex-direction: column; align-items: stretch; gap: 14px; }
   .row-actions { flex-wrap: wrap; }
+  .confirm { justify-content: flex-start; }
   .confirm-text { flex-basis: 100%; }
 }
 </style>

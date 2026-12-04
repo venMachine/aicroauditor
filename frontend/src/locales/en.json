@@ -149,7 +149,7 @@
     "third_party": "Transfer to third parties",
     "third_party_text": "We do not transfer your data to third parties, except as required by law.",
     "contact": "Privacy contacts",
-    "contact_text": "For all privacy-related questions, please contact: privacy@aicrorauditor.com"
+    "contact_text": "For all privacy-related questions, please contact: privacy{'@'}aicrorauditor.com"
   },
   "footer": {
     "rights": "All rights reserved",
@@ -328,5 +328,8 @@
       }
     },
     "manual": "check manually"
+  },
+  "doc": {
+    "toc": "Contents"
   }
 }

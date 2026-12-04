@@ -1,62 +1,25 @@
 <template>
-  <div class="page-content">
-    <div class="container">
-      <h1>{{ $t('contacts.title') }}</h1>
-      <div class="content">
-        <div class="contact-item">
-          <span class="label">{{ $t('contacts.email') }}</span>
-          <span class="value">govoruxin4@mail.ru</span>
-        </div>
-        <div class="contact-item">
-          <span class="label">{{ $t('contacts.telegram') }}</span>
-          <span class="value">@IlyaBaracuda</span>
-        </div>
-        <div class="contact-item">
-          <span class="label">{{ $t('contacts.response_time') }}</span>
-          <span class="value">{{ $t('contacts.response_time_value') }}</span>
-        </div>
+  <DocPage :title="t('contacts.title')">
+    <dl class="kv">
+      <div>
+        <dt>{{ t('contacts.email') }}</dt>
+        <dd><a href="mailto:govoruxin4@mail.ru">govoruxin4@mail.ru</a></dd>
       </div>
-    </div>
-  </div>
+      <div>
+        <dt>{{ t('contacts.telegram') }}</dt>
+        <dd><a href="https://t.me/IlyaBaracuda" target="_blank" rel="noopener noreferrer">@IlyaBaracuda</a></dd>
+      </div>
+      <div>
+        <dt>{{ t('contacts.response_time') }}</dt>
+        <dd>{{ t('contacts.response_time_value') }}</dd>
+      </div>
+    </dl>
+  </DocPage>
 </template>
 
 <script setup>
 import { useI18n } from 'vue-i18n'
+import DocPage from '../components/site/DocPage.vue'
+
 const { t } = useI18n()
 </script>
-
-<style scoped>
-.page-content {
-  padding: 60px 0;
-  min-height: 60vh;
-}
-.page-content h1 {
-  font-size: 2.4rem;
-  font-weight: 700;
-  margin-bottom: 32px;
-  color: #1a1a2e;
-}
-.content {
-  max-width: 600px;
-  margin: 0 auto;
-}
-.contact-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 16px 0;
-  border-bottom: 1px solid #f0f2f8;
-}
-.contact-item .label {
-  font-weight: 600;
-  color: #1a1a2e;
-}
-.contact-item .value {
-  color: #4a4a6a;
-}
-@media (max-width: 480px) {
-  .contact-item {
-    flex-direction: column;
-    gap: 4px;
-  }
-}
-</style>
