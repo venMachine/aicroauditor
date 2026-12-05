@@ -21,7 +21,9 @@ module.exports = function (passport) {
           if (!email) return done(null, false)
 
           let user = await User.findOne(emailQuery(email))
+          let isNew = false
           if (!user) {
+            isNew = true
             user = await User.create({
               email,
               password: null,
@@ -36,7 +38,8 @@ module.exports = function (passport) {
             user.googleId = profile.id
             await user.save()
           }
-          return done(null, user)
+          // isNew попадает в info колбэка: фронтенд отправит цель «register» в Метрику
+          return done(null, user, { isNew })
         } catch (err) {
           return done(err, null)
         }

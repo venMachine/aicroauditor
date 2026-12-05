@@ -82,13 +82,14 @@ router.get('/google', (req, res, next) => {
 
 router.get('/google/callback', (req, res, next) => {
   if (!googleEnabled()) return res.redirect(`${process.env.FRONTEND_URL}/login?error=google_auth_failed`)
-  passport.authenticate('google', { session: false }, (err, user) => {
+  passport.authenticate('google', { session: false }, (err, user, info) => {
     if (err || !user) {
       if (err) logger.error('Ошибка Google OAuth:', err.message)
       return res.redirect(`${process.env.FRONTEND_URL}/login?error=google_auth_failed`)
     }
     // Токен передаём во фрагменте (#), чтобы он не попадал в логи сервера, Referer и аналитику
-    res.redirect(`${process.env.FRONTEND_URL}/auth/callback#token=${encodeURIComponent(signToken(user._id))}`)
+    const isNew = info?.isNew ? '&new=1' : ''
+    res.redirect(`${process.env.FRONTEND_URL}/auth/callback#token=${encodeURIComponent(signToken(user._id))}${isNew}`)
   })(req, res, next)
 })
 
