@@ -6,6 +6,7 @@ import router from './router'
 import i18n from './i18n'
 import { onUnauthorized } from './api'
 import { useStore } from './store'
+import { trackPageViews } from './metrika'
 import './styles/main.scss'
 
 // Пререндеренная страница (scripts/prerender.mjs): «оживляем» готовый HTML (гидратация),
@@ -16,6 +17,7 @@ const app = prerendered ? createSSRApp(App) : createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 app.use(router)
+trackPageViews(router)
 app.use(i18n)
 
 // Токен истёк или недействителен — выходим и отправляем на вход, если страница закрытая

@@ -16,3 +16,14 @@ export function reachGoalOnce(goal, id) {
   } catch { /* без localStorage — без защиты от повтора */ }
   reachGoal(goal)
 }
+
+// Переходы внутри SPA Метрика сама не считает (проверено на проде 05.12.2026) — шлём хит из роутера.
+// Первую загрузку считает счётчик в index.html; смена только query/hash (тот же путь) — не новая страница.
+export function trackPageViews(router) {
+  router.afterEach((to, from, failure) => {
+    if (failure || !from.matched.length || to.path === from.path) return
+    if (typeof window.ym !== 'function') return
+    const origin = window.location.origin
+    try { window.ym(YM_ID, 'hit', origin + to.fullPath, { referer: origin + from.fullPath }) } catch { /* не мешаем навигации */ }
+  })
+}
