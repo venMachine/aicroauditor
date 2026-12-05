@@ -144,6 +144,8 @@
     "what_we_collect_text": "We collect only data necessary for the operation of the service.",
     "how_we_use": "How we use data",
     "how_we_use_text": "Data is used exclusively for providing audit services.",
+    "analytics": "Visit statistics (Yandex Metrica)",
+    "analytics_text": "The site uses the Yandex Metrica web analytics service (YANDEX LLC). Using cookies, it collects anonymized visit data: IP address, device and browser type, screen resolution, approximate location (country, city), referral source, pages viewed, time on site, clicks and scrolling. Session Replay (Webvisor) records actions on the site pages. Passwords and the contents of audit reports are not recorded.\n\nWe use this data to understand how the site is used, where people drop off during sign-up or payment, and to fix inconvenient places. We view it in aggregate in the Metrica interface and do not link it to your account.\n\nThe data is processed by Yandex under its privacy policy: https://yandex.ru/legal/confidential/\nYou can disable cookies in your browser settings. To opt out of Metrica data collection on all sites, use the Yandex opt-out add-on: https://yandex.ru/support/metrica/general/opt-out.html",
     "data_security": "Data security",
     "data_security_text": "We take all necessary measures to protect your data.",
     "third_party": "Transfer to third parties",
@@ -331,5 +333,11 @@
   },
   "doc": {
     "toc": "Contents"
+  },
+  "cookie": {
+    "label": "Cookie notice",
+    "text": "We use cookies for statistics.",
+    "more": "Learn more",
+    "ok": "Got it"
   }
 }

@@ -5,13 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   
 
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-K8DQMXV1SE"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-K8DQMXV1SE');
+<!-- Yandex.Metrika counter. Вебвизор не включаем на отчётах (/r/, /audit/): там данные чужих сайтов.
+     При переходе на отчёт внутри SPA его содержимое скрыто классом ym-hide-content (AuditResult.vue). -->
+<script type="text/javascript">
+    (function(m,e,t,r,i,k,a){
+        m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+        m[i].l=1*new Date();
+        for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+        k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114893595', 'ym');
+
+    ym(114893595, 'init', {ssr:true, webvisor:!/^\/(r|audit)\//.test(location.pathname), clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
 </script>
+<!-- /Yandex.Metrika counter -->
   <title>AI CRO Auditor — Анализ конверсии сайта</title>
   <meta name="description" content="AI-аудит сайта по одной ссылке: проблемы конверсии, SEO и UX, скорость загрузки и план исправлений. Первый аудит бесплатно." />
   <meta name="keywords" content="аудит сайта, анализ конверсии, CRO, SEO аудит, UX аудит, AI аудит, повышение конверсии" />
@@ -41,6 +47,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
 </head>
 <body>
+  <noscript><div><img src="https://mc.yandex.ru/watch/114893595" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
   <div id="app"></div>
   <script type="module" src="/src/main.js"></script>
 </body>

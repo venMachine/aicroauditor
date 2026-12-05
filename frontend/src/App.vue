@@ -7,6 +7,7 @@
       <main class="site-main"><router-view /></main>
       <SiteFooter />
     </div>
+    <CookieNotice />
   </div>
 </template>
 
@@ -17,6 +18,7 @@ import { useStore } from './store'
 import { useI18n } from 'vue-i18n'
 import SiteHeader from './components/site/SiteHeader.vue'
 import SiteFooter from './components/site/SiteFooter.vue'
+import CookieNotice from './components/site/CookieNotice.vue'
 import './components/site/site.css'
 
 const store = useStore()

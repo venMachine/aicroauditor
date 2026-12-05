@@ -26,6 +26,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { apiErrorMessage } from '../api'
+import { reachGoal } from '../metrika'
 
 const { t } = useI18n()
 // «monthly» — пакет 5 аудитов, выделен как выгодный
@@ -37,6 +38,7 @@ const error = ref('')
 const pay = async (plan) => {
   error.value = ''
   loading.value = plan
+  reachGoal('pay_click')
   try {
     const res = await axios.post('/api/payment/create', { plan })
     window.location.href = res.data.paymentUrl

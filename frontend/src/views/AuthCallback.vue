@@ -7,6 +7,7 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { reachGoal } from '../metrika'
 import { useStore } from '../store'
 import { takeRedirect } from '../authRedirect'
 
@@ -18,6 +19,8 @@ onMounted(async () => {
   // Токен приходит во фрагменте (#token=...), старый вариант — в query
   const hashParams = new URLSearchParams(window.location.hash.slice(1))
   const token = hashParams.get('token') || route.query.token
+  // new=1 — аккаунт создан этим входом через Google (routes/auth.js)
+  const isNew = hashParams.get('new') === '1'
   // Убираем токен из адресной строки и истории
   window.history.replaceState(null, '', window.location.pathname)
 
@@ -27,6 +30,7 @@ onMounted(async () => {
   store.setToken(token)
   try {
     await store.fetchProfile()
+    if (isNew) reachGoal('register')
     router.replace(next || '/dashboard')
   } catch {
     router.replace('/login?error=google_auth_failed')

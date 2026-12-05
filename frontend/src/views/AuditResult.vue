@@ -1,5 +1,6 @@
 <template>
-  <div class="ai report-page" :lang="locale">
+  <!-- ym-hide-content: Вебвизор не пишет содержимое отчёта (данные чужого сайта) -->
+  <div class="ai report-page ym-hide-content" :lang="locale">
     <!-- Верхняя панель -->
     <header class="bar">
       <div class="wrap bar-row">
@@ -217,6 +218,7 @@ import { useStore } from '../store'
 import { downloadAuditPdf, downloadSharedPdf, apiErrorMessage } from '../api'
 import { toMs, formatMetric, metricName, METRIC_KEYS } from '../utils/metricFormat'
 import { headerRows } from '../utils/securityHeaders'
+import { reachGoalOnce } from '../metrika'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -368,6 +370,10 @@ const load = async ({ silent = false } = {}) => {
       : await axios.get(`/api/audit/${route.params.id}`)
     const wasProcessing = audit.value?.status === 'processing'
     audit.value = res.data
+    // «Отчёт готов» — владельцу, один раз на аудит: при переходе из «в работе» или если аудит свежий (меньше часа)
+    if (!shared.value && res.data.status === 'done' && (wasProcessing || Date.now() - new Date(res.data.createdAt) < 3600e3)) {
+      reachGoalOnce('audit_done', res.data._id)
+    }
     if (res.data.shareToken) shareUrl.value = `${window.location.origin}/r/${res.data.shareToken}`
     if (wasProcessing && res.data.status !== 'processing' && !shared.value) store.fetchProfile().catch(() => {})
   } catch (err) {

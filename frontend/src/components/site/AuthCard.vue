@@ -53,6 +53,7 @@ import { ref, computed } from 'vue'
 import axios from 'axios'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { reachGoal } from '../../metrika'
 import { useStore } from '../../store'
 import { apiErrorMessage } from '../../api'
 import { safeRedirect, rememberRedirect } from '../../authRedirect'
@@ -81,6 +82,7 @@ const submit = async () => {
     const res = await axios.post(`/api/auth/${props.mode}`, { email: email.value, password: password.value })
     store.setToken(res.data.token)
     store.user = res.data.user
+    if (isRegister.value) reachGoal('register')
     router.push(redirect || '/dashboard')
   } catch (err) {
     errorMsg.value = apiErrorMessage(err, t)

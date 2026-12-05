@@ -98,6 +98,7 @@ import { useStore } from '../store'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { apiErrorMessage, downloadAuditPdf } from '../api'
+import { reachGoal, reachGoalOnce } from '../metrika'
 
 const { t, locale } = useI18n()
 const store = useStore()
@@ -126,6 +127,7 @@ const runAudit = async () => {
   loading.value = true
   try {
     const res = await axios.post('/api/audit/run', { url: url.value.trim(), language: locale.value })
+    reachGoal('audit_start')
     if (store.user && typeof res.data.credits === 'number') store.user.credits = res.data.credits
     store.fetchAudits().catch(() => {})
     router.push('/audit/' + res.data._id)
@@ -143,6 +145,7 @@ const retryAudit = async (audit) => {
   retrying.value = audit._id
   try {
     const res = await axios.post(`/api/audit/${audit._id}/retry`)
+    reachGoal('audit_start')
     if (store.user && typeof res.data.credits === 'number') store.user.credits = res.data.credits
     store.fetchAudits().catch(() => {})
     router.push('/audit/' + res.data._id)
@@ -217,18 +220,25 @@ const schedulePoll = () => {
   }, 5000)
 }
 
-// После оплаты ЮKassa кредиты приходят уведомлением с задержкой — несколько раз обновляем профиль
+// После ЮKassa сюда возвращаются и при успехе, и при отмене (return_url один). Смотрим статус
+// последнего платежа: уведомление ЮKassa приходит с задержкой, поэтому проверяем несколько раз.
 const watchPayment = async () => {
   if (route.query.payment !== 'success') return
   paymentNotice.value = t('dashboard.payment_pending')
   router.replace({ query: {} })
-  const before = store.user?.credits ?? 0
   for (let i = 0; i < 10 && !unmounted; i++) {
-    await new Promise(r => setTimeout(r, 3000))
+    if (i) await new Promise(r => setTimeout(r, 3000))
     try {
-      const profile = await store.fetchProfile()
-      if ((profile?.credits ?? 0) > before) {
+      const { data } = await axios.get('/api/payment/history')
+      const last = data?.[0]
+      if (last?.status === 'succeeded') {
+        await store.fetchProfile().catch(() => {})
         paymentNotice.value = t('dashboard.payment_success')
+        reachGoalOnce('pay_success', last._id)
+        return
+      }
+      if (last?.status === 'canceled' || last?.status === 'failed') {
+        paymentNotice.value = ''
         return
       }
     } catch { /* следующая попытка */ }
