@@ -7,7 +7,7 @@
 ## Стек
 
 - **backend/**: Node 20+ (локально 22), Express 4, MongoDB (mongoose 8), passport (Google OAuth, без сессий), JWT, Puppeteer 22, axios, pdfkit (шрифт DejaVu из `dejavu-fonts-ttf`), helmet, express-rate-limit, SDK `openai` (обращается к AITunnel, OpenAI-совместимому API).
-- **frontend/**: Vue 3 (`<script setup>`), Vite 5, Pinia, vue-router 4, vue-i18n 9 (ru/en), axios, SCSS. GA4 подключён в `index.html`. Главная и отчёт: шрифты Unbounded и Golos Text (локально, @fontsource), GSAP + Lenis только на главной и только на десктопе (динамический импорт).
+- **frontend/**: Vue 3 (`<script setup>`), Vite 5, Pinia, vue-router 4, vue-i18n 9 (ru/en), axios, SCSS. Яндекс Метрика (114893595) подключена в `index.html`, GA4 убран (05.12.2026). Главная и отчёт: шрифты Unbounded и Golos Text (локально, @fontsource), GSAP + Lenis только на главной и только на десктопе (динамический импорт).
 - **Оплата:** ЮKassa (redirect + HTTP-уведомления). Lemon Squeezy удалён.
 
 ## Локальный запуск
@@ -72,6 +72,7 @@ frontend/src/
   components/landing/     ai.css (токены), fonts.css (шрифты), UrlForm, FindingsMarquee, SampleReport (пример отчёта), scrollScene.js (сцена лупы)
   data/sampleReport.json  слепок аудита aicroauditor.com для блока «Пример отчёта» (тексты без правок) и его shareToken
   components/site/        внутренние страницы в стиле главной: SiteHeader, SiteFooter, site.css (карточки .panel, поля, кнопки .btn-off и .btn-quiet), AuthCard (вход и регистрация), DocPage (оферта, политика, реквизиты, контакты)
+  metrika.js              цели Яндекс Метрики
   authRedirect.js         возврат после входа (?redirect, для Google — sessionStorage), только свои пути
   utils/                  metricFormat, securityHeaders — копии backend/utils для страницы отчёта
 frontend/scripts/prerender.mjs  после vite build рендерит «/» в dist/home.html и добавляет предзагрузку шрифтов
@@ -127,7 +128,14 @@ deploy/
 Бот обратной связи: `FEEDBACK_BOT_ENABLED`, `FEEDBACK_BOT_TOKEN` (свой бот от @BotFather, не токен Hermes), `FEEDBACK_ADMIN_CHAT_ID`. Токен вписывает Илья сам. После правки — `pm2 restart aicro-feedback-bot`.
 Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`, `AI_MODEL` (читается как запасной вариант для MAIN), `AI_MAX_TOKENS`.
 
-У фронтенда переменных окружения нет. ID GA4 прописан в `frontend/index.html`.
+У фронтенда переменных окружения нет. ID Метрики прописан в `frontend/index.html` и `frontend/src/metrika.js`.
+
+## Яндекс Метрика
+
+- Счётчик 114893595 в `frontend/index.html`. Вебвизор выключен, если страница открыта сразу на `/r/` или `/audit/`; при переходе на отчёт внутри SPA корень отчёта помечен `ym-hide-content` (данные чужих сайтов).
+- Цели (`src/metrika.js`, `reachGoal` / `reachGoalOnce` с защитой от повтора через localStorage): `audit_start` (запуск и «Повторить» в кабинете), `audit_done` (владелец увидел готовый отчёт: переход из «в работе» или аудит моложе часа), `register` (почта; Google — по `#new=1`, который бэкенд добавляет для нового аккаунта), `pay_click` (кнопка тарифа, в том числе автозапуск по `?plan=`), `pay_success` (возврат с ЮKassa и последний платёж в истории `succeeded`, один раз на платёж).
+- Плашка cookies `components/site/CookieNotice.vue` (ключ `cookie_notice_ok` в localStorage), раздел политики `privacy.analytics`.
+- Проверка: открыть сайт с `?_ym_debug=1`, хиты и цели видны в консоли.
 
 ## Деплой
 
