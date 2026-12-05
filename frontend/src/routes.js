@@ -13,7 +13,8 @@ export const routes = [
   { path: '/register', component: () => import('./views/Register.vue') },
   { path: '/auth/callback', component: () => import('./views/AuthCallback.vue') },
   { path: '/dashboard', component: () => import('./views/Dashboard.vue'), meta: { auth: true } },
-  { path: '/pricing', component: () => import('./views/Pricing.vue'), meta: { auth: true } },
+  // Тарифы открыты гостям; «Оплатить» без входа ведёт на регистрацию с возвратом к оплате (Pricing.vue)
+  { path: '/pricing', component: () => import('./views/Pricing.vue') },
   { path: '/audit/:id', component: () => import('./views/AuditResult.vue'), meta: { auth: true, bare: true } },
   // Публичная ссылка «Поделиться»: отчёт без входа
   { path: '/r/:token', component: () => import('./views/AuditResult.vue'), meta: { bare: true } },
@@ -31,8 +32,6 @@ export function installGuards(router) {
       return safeRedirect(to.query.redirect) || '/dashboard'
     }
     if (to.meta.auth && !readToken()) {
-      // «Купить» на главной: гостю сначала регистрация, потом обратно к оплате выбранного тарифа
-      if (to.path === '/pricing' && to.query.plan) return { path: '/register', query: { redirect: to.fullPath } }
       return { path: '/login', query: { redirect: to.fullPath } }
     }
   })

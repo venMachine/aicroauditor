@@ -1,6 +1,5 @@
 User-agent: *
 Disallow: /dashboard
-Disallow: /pricing
 Disallow: /audit/
 Disallow: /r/
 Disallow: /auth/
