@@ -1,7 +1,11 @@
 User-agent: *
 Disallow: /dashboard
+Disallow: /pricing
 Disallow: /audit/
+Disallow: /r/
 Disallow: /auth/
 Disallow: /api/
+Disallow: /new
+Clean-param: redirect&plan&url&expired&error&payment&_ym_debug
 
 Sitemap: https://aicroauditor.com/sitemap.xml

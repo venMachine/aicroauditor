@@ -5,6 +5,7 @@ import { safeRedirect } from './authRedirect'
 import NewHome from './views/NewHome.vue'
 
 export const routes = [
+  // Новый маршрут добавьте и в nginx (deploy/nginx-404.conf), иначе сервер отдаст его с кодом 404
   { path: '/', component: NewHome, meta: { bare: true } },
   // Адрес макета на время согласования — ведёт на главную
   { path: '/new', redirect: '/' },
