@@ -84,6 +84,7 @@ deploy/
   ecosystem.config.js     pm2: aicro-backend (один экземпляр, fork) и aicro-feedback-bot
   nginx.example.conf      пример, на сервере не применён
   nginx-home.conf         фрагмент location = / → home.html (пререндер главной), с порядком применения; применён на сервере 04.12.2026
+  nginx-404.conf          маршруты приложения → index.html (200), остальное → 404; список маршрутов совпадает с routes.js; применён 05.12.2026
   nginx-security-headers.conf  заголовки безопасности (HSTS 30 дней без includeSubDomains, nosniff, SAMEORIGIN, Referrer-Policy), копия серверного сниппета; CSP не включён
 ```
 
@@ -130,7 +131,9 @@ deploy/
 
 У фронтенда переменных окружения нет. ID Метрики прописан в `frontend/index.html` и `frontend/src/metrika.js`.
 
-## Яндекс Метрика
+## Яндекс Метрика и Вебмастер
+
+- Подтверждение Яндекс.Вебмастера: `<meta name="yandex-verification">` в `frontend/index.html`. `public/robots.txt` (закрыты кабинет, тарифы, отчёты /r/ и /audit/, Clean-param служебных параметров) и `public/sitemap.xml` (только публичные страницы).
 
 - Счётчик 114893595 в `frontend/index.html`. Вебвизор выключен, если страница открыта сразу на `/r/` или `/audit/`; при переходе на отчёт внутри SPA корень отчёта помечен `ym-hide-content` (данные чужих сайтов).
 - Цели (`src/metrika.js`, `reachGoal` / `reachGoalOnce` с защитой от повтора через localStorage): `audit_start` (запуск и «Повторить» в кабинете), `audit_done` (владелец увидел готовый отчёт: переход из «в работе» или аудит моложе часа), `register` (почта; Google — по `#new=1`, который бэкенд добавляет для нового аккаунта), `pay_click` (кнопка тарифа, в том числе автозапуск по `?plan=`), `pay_success` (возврат с ЮKassa и последний платёж в истории `succeeded`, один раз на платёж).
