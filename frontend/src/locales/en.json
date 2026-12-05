@@ -337,6 +337,7 @@
   "cookie": {
     "label": "Cookie notice",
     "text": "We use cookies for statistics.",
+    "text_short": "Cookies for statistics.",
     "more": "Learn more",
     "ok": "Got it"
   }

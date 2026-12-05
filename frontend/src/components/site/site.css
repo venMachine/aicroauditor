@@ -71,3 +71,8 @@
 
 /* Неактивная серая кнопка (например, «Анализировать» без кредитов) */
 .ai.site .btn-off, .ai.site .btn-off:hover, .ai.site .btn-off:disabled { background: #e6e8f2; color: #8a8fae; box-shadow: none; opacity: 1; cursor: not-allowed; }
+
+/* Плашка cookies на телефоне — полоса внизу: пока она видна, странице нижний отступ на её высоту (CookieNotice.vue) */
+@media (max-width: 560px) {
+  html.has-cookie body { padding-bottom: var(--cookie-space, 0px); }
+}
