@@ -133,10 +133,10 @@ deploy/
 
 ## Яндекс Метрика и Вебмастер
 
-- Подтверждение Яндекс.Вебмастера: `<meta name="yandex-verification">` в `frontend/index.html`. `public/robots.txt` (закрыты кабинет, тарифы, отчёты /r/ и /audit/, Clean-param служебных параметров) и `public/sitemap.xml` (только публичные страницы).
+- Подтверждение Яндекс.Вебмастера: `<meta name="yandex-verification">` в `frontend/index.html`. `public/robots.txt` (закрыты кабинет, отчёты /r/ и /audit/; тарифы /pricing открыты гостям с 05.12.2026, «Оплатить» гостя ведёт на /register?redirect=/pricing?plan=…; Clean-param служебных параметров) и `public/sitemap.xml` (только публичные страницы).
 
 - Счётчик 114893595 в `frontend/index.html`. Вебвизор выключен, если страница открыта сразу на `/r/` или `/audit/`; при переходе на отчёт внутри SPA корень отчёта помечен `ym-hide-content` (данные чужих сайтов).
-- Цели (`src/metrika.js`, `reachGoal` / `reachGoalOnce` с защитой от повтора через localStorage): `audit_start` (запуск и «Повторить» в кабинете), `audit_done` (владелец увидел готовый отчёт: переход из «в работе» или аудит моложе часа), `register` (почта; Google — по `#new=1`, который бэкенд добавляет для нового аккаунта), `pay_click` (кнопка тарифа, в том числе автозапуск по `?plan=`), `pay_success` (возврат с ЮKassa и последний платёж в истории `succeeded`, один раз на платёж).
+- Цели (`src/metrika.js`, `reachGoal` / `reachGoalOnce` с защитой от повтора через localStorage): `audit_start` (запуск и «Повторить» в кабинете), `audit_done` (владелец увидел готовый отчёт: переход из «в работе» или аудит моложе часа), `register` (почта; Google — по `#new=1`, который бэкенд добавляет для нового аккаунта), `pay_click` (кнопка тарифа или автозапуск по `?plan=`; один раз на намерение: после регистрации гостя повторно не шлётся), `pay_success` (возврат с ЮKassa и последний платёж в истории `succeeded`, один раз на платёж).
 - Плашка cookies `components/site/CookieNotice.vue` (ключ `cookie_notice_ok` в localStorage), раздел политики `privacy.analytics`.
 - Переходы внутри SPA Метрика сама не считает: хит шлёт `trackPageViews(router)` (main.js), только при смене пути.
 - Проверка: открыть сайт с `?_ym_debug=1`, хиты и цели видны в консоли.
