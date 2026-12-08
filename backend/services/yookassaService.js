@@ -10,7 +10,8 @@ function authHeader() {
 }
 
 // Создаёт платёж. receiptEmail передаётся, только если включены чеки 54-ФЗ (YOOKASSA_SEND_RECEIPT=true).
-async function createPayment({ amount, description, userId, plan, receiptEmail }) {
+// amount — целые рубли, посчитанные сервером (тариф или тариф со скидкой); то же значение уходит в чек.
+async function createPayment({ amount, description, userId, plan, promo, receiptEmail }) {
   const body = {
     amount: { value: amount.toFixed(2), currency: 'RUB' },
     capture: true,
@@ -19,7 +20,7 @@ async function createPayment({ amount, description, userId, plan, receiptEmail }
       return_url: `${process.env.FRONTEND_URL}/dashboard?payment=success`
     },
     description,
-    metadata: { user_id: String(userId), plan }
+    metadata: { user_id: String(userId), plan, ...(promo ? { promo } : {}) }
   }
 
   if (process.env.YOOKASSA_SEND_RECEIPT === 'true' && receiptEmail) {

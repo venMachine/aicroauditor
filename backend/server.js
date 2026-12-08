@@ -40,8 +40,13 @@ function createApp() {
   app.use('/api/auth', require('./routes/auth'))
   app.use('/api/audit', require('./routes/audit'))
   app.use('/api/payment/create', paymentLimiter)
+  // Подбор промокодов перебором: не больше 30 проверок за 15 минут с одного IP
+  app.use('/api/payment/promo/check', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Слишком много попыток. Попробуйте через 15 минут.', code: 'rate_limited' } }))
   app.use('/api/payment', require('./routes/payment'))
   app.use('/webhook', require('./routes/webhook'))
+  app.use('/api/admin', require('./routes/admin'))
+  app.use('/api/mail/unsubscribe', rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false }))
+  app.use('/api/mail', require('./routes/mail'))
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found', code: 'not_found' }))
 
@@ -67,6 +72,8 @@ async function start() {
   // После старта: аудиты, оставшиеся в processing, продолжаются (если остались попытки) или завершаются с возвратом
   await recoverStuckAudits({ onStartup: true }).catch(e => logger.error('recoverStuckAudits:', e.message))
   setInterval(() => recoverStuckAudits().catch(e => logger.error('recoverStuckAudits:', e.message)), 5 * 60 * 1000).unref()
+  // Очередь рассылки (письма лежат в базе, после перезапуска отправка продолжается)
+  await require('./services/mailQueue').start()
 
   const port = process.env.PORT || 5000
   const server = createApp().listen(port, () => logger.info(`Сервер запущен на порту ${port}`))

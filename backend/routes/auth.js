@@ -7,6 +7,7 @@ const auth = require('../middleware/auth')
 const { grantSignupCredits } = require('../services/signupBonus')
 const logger = require('../utils/logger')
 const { emailQuery } = require('../utils/email')
+const { isAdminEmail } = require('../config/admin')
 
 const router = express.Router()
 
@@ -15,7 +16,19 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const findByEmail = email => User.findOne(emailQuery(email))
 
 const signToken = userId => jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' })
-const publicUser = u => ({ id: u._id, email: u.email, credits: u.credits, name: u.name, avatar: u.avatar })
+// Что видит пользователь о себе. Пароль, хеш, IP и googleId не отдаются.
+const publicUser = u => ({
+  id: u._id,
+  _id: u._id,
+  email: u.email,
+  credits: u.credits,
+  freeCreditsLeft: u.freeCreditsLeft || 0,
+  name: u.name,
+  avatar: u.avatar,
+  createdAt: u.createdAt,
+  marketingConsent: !!u.marketingConsent && !u.unsubscribedAt,
+  isAdmin: isAdminEmail(u.email)
+})
 
 function readCredentials(body) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
@@ -38,7 +51,9 @@ router.post('/register', async (req, res) => {
     if (existing) return res.status(400).json({ error: 'Этот email уже зарегистрирован', code: 'email_exists' })
 
     const hashed = await bcrypt.hash(password, 10)
-    const user = await User.create({ email, password: hashed, registrationIp: req.ip })
+    // Согласие на рассылку — только явная галочка (true), по умолчанию выключено
+    const consent = req.body?.marketingConsent === true
+    const user = await User.create({ email, password: hashed, registrationIp: req.ip, marketingConsent: consent, marketingConsentAt: consent ? new Date() : null })
     await grantSignupCredits(user, req.ip)
 
     res.json({ token: signToken(user._id), user: publicUser(user) })
@@ -96,11 +111,29 @@ router.get('/google/callback', (req, res, next) => {
 // ===== ПРОФИЛЬ =====
 router.get('/profile', auth, async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select('-password')
+    const user = await User.findById(req.userId).lean()
     if (!user) return res.status(401).json({ error: 'Unauthorized' })
-    res.json(user)
+    res.json(publicUser(user))
   } catch (err) {
     logger.error('Ошибка профиля:', err.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+})
+
+// ===== СОГЛАСИЕ НА РАССЫЛКУ (переключатель в кабинете) =====
+router.patch('/consent', auth, async (req, res) => {
+  if (typeof req.body?.marketingConsent !== 'boolean') return res.status(400).json({ error: 'Некорректное значение', code: 'bad_input' })
+  try {
+    const on = req.body.marketingConsent
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      on ? { $set: { marketingConsent: true, marketingConsentAt: new Date(), unsubscribedAt: null } } : { $set: { marketingConsent: false } },
+      { new: true }
+    ).lean()
+    if (!user) return res.status(401).json({ error: 'Unauthorized' })
+    res.json({ marketingConsent: !!user.marketingConsent && !user.unsubscribedAt })
+  } catch (err) {
+    logger.error('Ошибка согласия на рассылку:', err.message)
     res.status(500).json({ error: 'Ошибка сервера' })
   }
 })

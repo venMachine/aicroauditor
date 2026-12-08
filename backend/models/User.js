@@ -11,6 +11,12 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, default: '' },
   avatar: { type: String, default: '' },
   registrationIp: { type: String, default: null, select: false },
+  // Согласие на рекламные письма: по умолчанию выключено, включается галочкой при регистрации или в кабинете.
+  // Служебные письма (о работе сайта и аудитах) приходят и без него.
+  marketingConsent: { type: Boolean, default: false },
+  marketingConsentAt: { type: Date, default: null },
+  // Нажал «Отписаться» в письме: рекламные письма больше не приходят, пока сам не включит согласие снова
+  unsubscribedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now }
 })
 

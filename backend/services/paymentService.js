@@ -1,10 +1,13 @@
 // Обработка уведомлений ЮKassa.
 // Телу уведомления не доверяем: берём из него только id платежа и перепроверяем платёж через API.
 // Кредиты начисляются ровно один раз (атомарная отметка creditedAt в записи Payment).
+// Сумма сверяется с записью Payment, которую создал сервер (тариф или тариф со скидкой по промокоду),
+// а для старых платежей без записи — с ценой тарифа. Промокод засчитывается только здесь, после начисления.
 const { PLANS } = require('../config/plans')
 
 async function processYookassaNotification(event, deps) {
   const { getPayment, Payment, User, logger = console } = deps
+  const recordRedemption = deps.recordRedemption || require('./promo').recordRedemption
   const paymentId = event?.object?.id
   if (typeof paymentId !== 'string' || !/^[\w-]{10,64}$/.test(paymentId)) {
     return { ok: false, reason: 'bad_payload' }
@@ -19,9 +22,15 @@ async function processYookassaNotification(event, deps) {
     return { ok: true, ignored: 'no_metadata' }
   }
 
+  const local = await Payment.findOne({ externalId: paymentId })
+  if (local && (local.plan !== planKey || String(local.userId) !== String(userId))) {
+    logger.error(`ЮKassa: платёж ${paymentId} не совпадает с записью Payment (тариф или пользователь)`)
+    return { ok: true, ignored: 'record_mismatch' }
+  }
+  const expected = local ? local.amount : plan.amount
   const amount = Number(remote?.amount?.value)
-  if (remote?.amount?.currency !== 'RUB' || Math.abs(amount - plan.amount) > 0.001) {
-    logger.error(`ЮKassa: сумма платежа ${paymentId} (${remote?.amount?.value} ${remote?.amount?.currency}) не совпадает с тарифом ${planKey}`)
+  if (remote?.amount?.currency !== 'RUB' || Math.abs(amount - expected) > 0.001) {
+    logger.error(`ЮKassa: сумма платежа ${paymentId} (${remote?.amount?.value} ${remote?.amount?.currency}) не совпадает с ожидаемой ${expected} (${planKey})`)
     return { ok: true, ignored: 'amount_mismatch' }
   }
 
@@ -54,6 +63,15 @@ async function processYookassaNotification(event, deps) {
     return { ok: true, status: 'user_not_found' }
   }
   logger.info(`ЮKassa: платёж ${paymentId} — пользователю ${user._id} начислено ${claimed.credits} кред.`)
+  if (claimed.promoCode) {
+    try {
+      const r = await recordRedemption(claimed)
+      if (r.overLimit) logger.warn(`Промокод ${claimed.promoCode}: превышен лимит использований (платёж ${paymentId} оплачен, кредиты начислены)`)
+    } catch (err) {
+      // Кредиты уже начислены; ошибка учёта промокода не должна вызывать повтор уведомления
+      logger.error(`Промокод ${claimed.promoCode}: не удалось засчитать использование для ${paymentId}:`, err.message)
+    }
+  }
   return { ok: true, status: 'credited', credits: claimed.credits }
 }
 

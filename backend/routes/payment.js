@@ -6,10 +6,40 @@ const yookassa = require('../services/yookassaService')
 const { processYookassaNotification } = require('../services/paymentService')
 const { PLANS } = require('../config/plans')
 const logger = require('../utils/logger')
+const jwt = require('jsonwebtoken')
+const mongoose = require('mongoose')
+const { evaluatePromo, normalizeCode, PromoError } = require('../services/promo')
 
 const router = express.Router()
 
+// Необязательный вход: гость тоже видит цену по промокоду, личный лимит проверяется, если есть токен
+function optionalUserId(req) {
+  const [scheme, token] = (req.headers.authorization || '').split(' ')
+  if (scheme !== 'Bearer' || !token) return null
+  try {
+    const { userId } = jwt.verify(token, process.env.JWT_SECRET)
+    return mongoose.isValidObjectId(userId) ? userId : null
+  } catch { return null }
+}
+
+const promoErrorResponse = (res, err) => res.status(400).json({ error: err.code, code: err.code })
+
+// ===== ПРОВЕРКА ПРОМОКОДА (показ цены до оплаты, ничего не записывает) =====
+router.post('/promo/check', async (req, res) => {
+  const planKey = req.body?.plan
+  if (typeof planKey !== 'string' || !PLANS[planKey]) return res.status(400).json({ error: 'Неверный тариф', code: 'invalid_plan' })
+  try {
+    const r = await evaluatePromo({ code: req.body?.code, planKey, userId: optionalUserId(req) })
+    res.json({ code: r.promo.code, percent: r.percent, amount: r.amount, originalAmount: r.originalAmount })
+  } catch (err) {
+    if (err instanceof PromoError) return promoErrorResponse(res, err)
+    logger.error('Ошибка проверки промокода:', err.message)
+    res.status(500).json({ error: 'Ошибка сервера' })
+  }
+})
+
 // ===== СОЗДАНИЕ ПЛАТЕЖА =====
+// Сумму считает только сервер: тариф из config/plans.js и промокод. Сумма и скидка из тела запроса игнорируются.
 router.post('/create', auth, async (req, res) => {
   const planKey = req.body?.plan
   const plan = typeof planKey === 'string' ? PLANS[planKey] : null
@@ -19,21 +49,37 @@ router.post('/create', auth, async (req, res) => {
     const user = await User.findById(req.userId)
     if (!user) return res.status(401).json({ error: 'Unauthorized' })
 
+    let amount = plan.amount
+    let promo = null
+    if (normalizeCode(req.body?.promo)) {
+      try {
+        promo = await evaluatePromo({ code: req.body.promo, planKey, userId: user._id })
+        amount = promo.amount
+      } catch (err) {
+        if (err instanceof PromoError) return promoErrorResponse(res, err)
+        throw err
+      }
+    }
+
     const result = await yookassa.createPayment({
-      amount: plan.amount,
-      description: plan.label,
+      amount,
+      description: promo ? `${plan.label} (промокод ${promo.promo.code}, −${promo.percent}%)` : plan.label,
       userId: user._id,
       plan: planKey,
+      promo: promo?.promo.code,
       receiptEmail: user.email
     })
 
     await Payment.create({
       userId: user._id,
       externalId: result.paymentId,
-      amount: plan.amount,
+      amount,
       plan: planKey,
       credits: plan.credits,
-      status: 'pending'
+      status: 'pending',
+      promoCode: promo?.promo.code || null,
+      discountPercent: promo?.percent || 0,
+      originalAmount: plan.amount
     })
 
     res.json({ paymentUrl: result.paymentUrl, paymentId: result.paymentId, provider: 'yookassa' })

@@ -8,6 +8,7 @@ function makeDeps(remotePayment) {
   const users = new Map([['u1', { _id: 'u1', credits: 0 }]])
   const matches = (doc, filter) => Object.entries(filter).every(([k, v]) => doc[k] === v)
   const Payment = {
+    async findOne(filter) { return payments.get(filter.externalId) || null },
     async updateOne(filter, update, opts = {}) {
       const doc = payments.get(filter.externalId)
       if (!doc) {
