@@ -37,9 +37,13 @@ backend/
   config/env.js           проверка обязательных env, intEnv()
   config/plans.js         тарифы (сумма, кредиты) — единый источник правды
   config/passport.js      Google OAuth (session: false)
+  config/admin.js         почты администраторов из ADMIN_EMAILS
   middleware/auth.js      проверка JWT (Bearer)
-  models/                 User, Audit (status: processing|done|failed), Payment
+  middleware/requireAdmin.js  JWT + проверка администратора по ADMIN_EMAILS
+  models/                 User, Audit (status: processing|done|failed), Payment, PromoCode, PromoRedemption, EmailCampaign, EmailLog
   routes/auth.js          register / login / google / profile
+  routes/admin.js         пользователи и CSV, рассылки, промокоды (только админ)
+  routes/mail.js          публичная отписка по подписанному токену
   routes/audit.js         run (202, фоновый запуск), список, один аудит, удаление, PDF, ссылка «Поделиться» (share/shared)
   routes/payment.js       create, webhook/yookassa, history
   routes/webhook.js       старый адрес /webhook/yookassa → тот же обработчик
@@ -57,18 +61,24 @@ backend/
   services/securityService.js пассивная проверка: TLS, заголовки, cookies, политика конфиденциальности
   services/paymentService.js  обработка уведомлений ЮKassa (перепроверка через API, идемпотентно)
   services/yookassaService.js createPayment / getPayment
+  services/promo.js       проверка промокодов, расчёт скидки, учёт использований
+  services/mailer.js      SMTP-письма, шаблон, токен и заголовки отписки
+  services/mailQueue.js   очередь рассылок в MongoDB, лимит и паузы, продолжение после перезапуска
   services/pdfService.js  PDF-отчёт: тёмная обложка, иконки и обложка из backend/assets/pdf; шрифты Unbounded и Golos Text из backend/assets/fonts (OFL), символы, которых в них нет, — из DejaVu
   services/signupBonus.js бесплатные кредиты при регистрации с лимитом по IP
   utils/                  urlGuard (SSRF), safeHttp, limiter, aiJson, logger, email
   bot/                    бот обратной связи в Telegram (отдельный процесс pm2 `aicro-feedback-bot`): feedback.js — логика, texts.js — тексты, feedbackBot.js — запуск (grammY, long polling)
   models/FeedbackLink.js, FeedbackBlock.js  связки «сообщение у Ильи → чат клиента» (только id, удаляются через 90 дней, TTL) и заблокированные
   test/                   node:test
+  test/admin-promo.test.js  админка, промокоды, рассылка и отписка
 frontend/src/
   api.js                  axios: токен, перехват 401, коды ошибок → тексты, скачивание PDF
   store.js                Pinia: token, user, audits
   routes.js / router.js   маршруты (routes.js общий для браузера и SSR), защита meta.auth, meta.bare — страница со своими шапкой и подвалом (главная, отчёт), вошедшего с /login и /register уводит в кабинет или по ?redirect
   entry-server.js         серверный рендер для пререндера главной
   views/                  NewHome (главная «/»), Login, Register, AuthCallback, Dashboard, AuditResult (отчёт /audit/:id и публичный /r/:token), Pricing, юр. страницы, NotFound
+  views/Admin.vue + components/admin/  админка: AdminUsers (пользователи), AdminMail (рассылка), AdminPromos (промокоды)
+  views/Unsubscribe.vue   страница отписки от рассылки по кнопке
   components/landing/     ai.css (токены), fonts.css (шрифты), UrlForm, FindingsMarquee, SampleReport (пример отчёта), scrollScene.js (сцена лупы)
   data/sampleReport.json  слепок аудита aicroauditor.com для блока «Пример отчёта» (тексты без правок) и его shareToken
   components/site/        внутренние страницы в стиле главной: SiteHeader, SiteFooter, site.css (карточки .panel, поля, кнопки .btn-off и .btn-quiet), AuthCard (вход и регистрация), DocPage (оферта, политика, реквизиты, контакты)
@@ -120,12 +130,22 @@ deploy/
 - Уведомления принимаются на `/api/payment/webhook/yookassa` и `/webhook/yookassa`. Из тела берётся только id. Платёж перечитывается через API ЮKassa, сверяются статус, сумма и валюта. Кредиты начисляются один раз (атомарная отметка `creditedAt`).
 - Чек 54-ФЗ отправляется только при `YOOKASSA_SEND_RECEIPT=true`. В магазине «Чеки от ЮKassa» включены, поэтому на сервере должно стоять `true` (Илья меняет сам).
 
+## Админка, рассылка и промокоды
+
+- **Доступ:** страница `/admin`; API `/api/admin` проверяет JWT и почту из `ADMIN_EMAILS` (без токена — 401, не админ — 403). Поле `isAdmin` в профиле нужно только для показа ссылки. Профиль и список пользователей отдают поля явным списком, без пароля, IP и `googleId`.
+- **Пользователи:** таблица с поиском и статистикой аудитов и оплат; CSV в UTF-8 с BOM, разделитель `;`, защита ячеек от формул.
+- **Согласие и отписка:** `User.marketingConsent` по умолчанию `false`; включается галочкой при регистрации или переключателем в кабинете (`PATCH /api/auth/consent`). Отписка снимает согласие и ставит `unsubscribedAt`. Ссылка `/unsubscribe?t=` содержит HMAC от `JWT_SECRET`; страница отписывает только по кнопке, GET ничего не меняет. В письмах есть `List-Unsubscribe` и One-Click (`POST /api/mail/unsubscribe?t=`).
+- **Рассылка:** `marketing` — только с согласием и без отписки (проверка при постановке и перед каждой отправкой), `service` — всем. Сервер отклоняет служебное письмо со словами про скидки, промокоды и покупку (`service_has_marketing`). Очередь и журнал — `EmailCampaign` и `EmailLog` в MongoDB; пауза `MAIL_DELAY_MS`, лимит `MAIL_DAILY_LIMIT` по отправленным за 24 часа; после перезапуска отправка продолжается. Есть предпросмотр, тестовое письмо администратору и остановка рассылки. SMTP — Яндекс 360, ящик `hello@recomma.ru`; у `recomma.ru` настроены SPF и DKIM, DMARC `p=none`.
+- **Промокоды:** скидка 10/20/30 %, срок действия, общий лимит и лимит на пользователя, включение/выключение. Цена — `floor(цена тарифа × (100 − %) / 100)`, целые рубли; та же сумма уходит в ЮKassa, чек и `Payment.amount`. Исходная цена и скидка сохраняются в `Payment.originalAmount`, `promoCode`, `discountPercent`; сумма с фронтенда игнорируется. `POST /api/payment/promo/check` только показывает цену (30 проверок за 15 минут с IP). Использование (`PromoRedemption`, уникальный `paymentId`) засчитывается только в вебхуке после `succeeded`; вебхук сверяет сумму с записью `Payment`, а не с тарифом. При превышении лимита двумя одновременно оплаченными платежами кредиты начисляются, в лог пишется предупреждение.
+- **Маршруты и индексация:** `/admin` и `/unsubscribe` добавлены в `deploy/nginx-404.conf`; на сервер их нужно внести при выкладке. `robots.txt` закрывает оба адреса, страницы ставят `noindex`.
+
 ## Переменные окружения (backend/.env)
 
 Обязательные: `MONGODB_URI`, `JWT_SECRET`, `FRONTEND_URL`, `AITUNNEL_API_KEY`, `AUDIT_MODEL_MAIN`.
 Модели: `AUDIT_MODEL_FREE`, `AUDIT_MODEL_FALLBACK`, `AUDIT_REASONING_MAIN|FREE|FALLBACK`, `AUDIT_MAX_TOKENS_MAIN|FREE|FALLBACK`, `AUDIT_TIMEOUT_MS_MAIN|FREE|FALLBACK`.
 Для оплаты и функций: `PUBLIC_URL` (адрес сайта для ссылок «Поделиться»), `YOKASSA_SHOP_ID`, `YOKASSA_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_PAGESPEED_API_KEY`, `AITUNNEL_BASE_URL`, `PORT`.
 Настройки: `YOOKASSA_SEND_RECEIPT`, `YOOKASSA_VAT_CODE`, `AI_TIMEOUT_MS`, `FREE_CREDITS_ON_SIGNUP`, `FREE_SIGNUPS_PER_IP_PER_DAY`, `CRAWLER_CONCURRENCY`, `AUDIT_RUNS_PER_HOUR`, `AUDIT_JOB_TIMEOUT_MS`, `TRUST_PROXY`.
+Админка и рассылка: `ADMIN_EMAILS` (почты через запятую; пусто — админки нет; на проде `govoruxin0@gmail.com`), `SMTP_HOST=smtp.yandex.ru`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER` (ящик `hello@recomma.ru` в Яндекс 360), `SMTP_PASS` (пароль приложения Яндекса с правом «Почта», не пароль от ящика), `MAIL_FROM=AI CRO Auditor <hello@recomma.ru>`; необязательные `MAIL_DAILY_LIMIT=300` (не больше писем за 24 часа) и `MAIL_DELAY_MS=20000` (пауза между письмами). Переход на сервис рассылок с SMTP-доступом — сменой `SMTP_*` и `MAIL_FROM`, без правки кода.
 Бот обратной связи: `FEEDBACK_BOT_ENABLED`, `FEEDBACK_BOT_TOKEN` (свой бот от @BotFather, не токен Hermes), `FEEDBACK_ADMIN_CHAT_ID`. Токен вписывает Илья сам. После правки — `pm2 restart aicro-feedback-bot`.
 Описание и значения по умолчанию лежат в `backend/.env.example`. Устаревшие и больше не используемые переменные: `OPENAI_API_KEY`, `LEMON_SQUEEZY_*`, `AI_MODEL` (читается как запасной вариант для MAIN), `AI_MAX_TOKENS`.
 
