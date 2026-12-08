@@ -11,7 +11,8 @@
     "faq": "FAQ",
     "signin": "Sign in",
     "home": "AI CRO Auditor, home",
-    "sections": "Sections"
+    "sections": "Sections",
+    "admin": "Admin"
   },
   "auth": {
     "login": {
@@ -37,7 +38,8 @@
       "switch_link": "Sign In",
       "google": "Sign up with Google",
       "or": "or",
-      "password_hint": "At least 8 characters"
+      "password_hint": "At least 8 characters",
+      "consent": "Send me emails about new features and discounts. You can unsubscribe at any time"
     },
     "callback": "Signing in..."
   },
@@ -87,7 +89,12 @@
     "credits_title": "Credits",
     "credit_rule": "One audit uses one credit. If an audit fails, the credit is returned.",
     "buy": "Buy credits",
-    "credits_word": "credits | credit | credits"
+    "credits_word": "credits | credit | credits",
+    "mailing": {
+      "title": "Email updates",
+      "label": "Send me emails about new features and discounts",
+      "hint": "Emails about website operation and your audits are always sent."
+    }
   },
   "pricing": {
     "title": "Choose a plan",
@@ -115,7 +122,25 @@
     "subtitle": "Your first audit is free. After that, one credit per audit. Credits do not expire.",
     "redirecting": "Redirecting to payment…",
     "receipt_note": "Payment via YooKassa, the receipt is sent by email.",
-    "best": "Best value"
+    "best": "Best value",
+    "promo": {
+      "label": "Promo code",
+      "apply": "Apply",
+      "applying": "Checking…",
+      "remove": "Remove",
+      "applied": "Promo code {code}: {percent}% off",
+      "per_audit": "{price} per audit",
+      "errors": {
+        "promo_invalid": "The promo code was not found or is invalid.",
+        "promo_expired": "This promo code has expired.",
+        "promo_not_started": "This promo code is not active yet.",
+        "promo_disabled": "This promo code is disabled.",
+        "promo_limit": "This promo code has reached its usage limit.",
+        "promo_user_limit": "Your account has reached the usage limit for this promo code.",
+        "invalid_plan": "Unknown plan.",
+        "rate_limited": "Too many attempts. Please wait a little and retry."
+      }
+    }
   },
   "offer": {
     "title": "Public Offer",
@@ -146,10 +171,12 @@
     "how_we_use_text": "Data is used exclusively for providing audit services.",
     "analytics": "Visit statistics (Yandex Metrica)",
     "analytics_text": "The site uses the Yandex Metrica web analytics service (YANDEX LLC). Using cookies, it collects anonymized visit data: IP address, device and browser type, screen resolution, approximate location (country, city), referral source, pages viewed, time on site, clicks and scrolling. Session Replay (Webvisor) records actions on the site pages. Passwords and the contents of audit reports are not recorded.\n\nWe use this data to understand how the site is used, where people drop off during sign-up or payment, and to fix inconvenient places. We view it in aggregate in the Metrica interface and do not link it to your account.\n\nThe data is processed by Yandex under its privacy policy: https://yandex.ru/legal/confidential/\nYou can disable cookies in your browser settings. To opt out of Metrica data collection on all sites, use the Yandex opt-out add-on: https://yandex.ru/support/metrica/general/opt-out.html",
+    "mailing": "Emails and newsletter",
+    "mailing_text": "Emails are sent from hello{'@'}recomma.ru to your account email. If you sign in with Google, this is your Google account email.\n\nService emails go to all users. They are about the site, your account and your audits: for example, that the site is working again and you can run an audit. They contain no discounts, promo codes or offers to buy.\n\nEmails about new features, discounts and promo codes are sent only to those who ticked the box at sign-up or turned the newsletter on in the dashboard. The newsletter is off by default.\n\nYou can unsubscribe via the link at the bottom of any email, in the dashboard, or by replying to hello{'@'}recomma.ru. After unsubscribing you will not receive emails about features and discounts until you turn them on again in the dashboard.\n\nEmails are sent via Yandex 360 mail (YANDEX LLC). We keep a sending log: address, date and the result of delivery to the mail server.",
     "data_security": "Data security",
     "data_security_text": "We take all necessary measures to protect your data.",
     "third_party": "Transfer to third parties",
-    "third_party_text": "We do not transfer your data to third parties, except for the Yandex Metrica statistics service (see “Visit statistics”) and cases required by law.",
+    "third_party_text": "We do not transfer your data to third parties, except for Yandex services — Yandex Metrica statistics and Yandex 360 mail (see “Visit statistics” and “Emails and newsletter”) — and cases required by law.",
     "contact": "Privacy contacts",
     "contact_text": "For all privacy-related questions, please contact: hello{'@'}recomma.ru"
   },
@@ -173,6 +200,155 @@
     "bik": "BIC",
     "account": "Bank Account",
     "correspondent_account": "Correspondent Account"
+  },
+  "admin": {
+    "title": "Administration",
+    "subtitle": "Users, email campaigns, and promo codes.",
+    "no_access": "Access denied",
+    "tabs_label": "Administration sections",
+    "tabs": {
+      "users": "Users",
+      "mail": "Email",
+      "promos": "Promo codes"
+    },
+    "common": {
+      "loading": "Loading…",
+      "cancel": "Cancel"
+    },
+    "users": {
+      "search_label": "Search by email",
+      "search_placeholder": "Enter an email or part of it",
+      "download_csv": "Download CSV",
+      "csv_loading": "Preparing CSV…",
+      "selected": "Selected: {n}",
+      "reset": "Reset",
+      "empty": "No users found.",
+      "table_label": "Users table",
+      "select_column": "Selection",
+      "select_user": "Select {email}",
+      "email": "Email",
+      "name": "Name",
+      "via": "Sign-in method",
+      "via_google": "Google",
+      "via_email": "Email",
+      "registered": "Registered",
+      "credits": "Credits",
+      "free_credits": "including free: {n}",
+      "audits": "Audits",
+      "payments": "Payments",
+      "consent": "Email consent",
+      "consent_yes": "yes",
+      "consent_no": "no",
+      "unsubscribed": "unsubscribed",
+      "previous": "Previous",
+      "next": "Next",
+      "page_of": "{page} of {total}"
+    },
+    "mail": {
+      "form_title": "New email",
+      "kind_legend": "Email type",
+      "kind_marketing": "Marketing",
+      "kind_service": "Service",
+      "marketing_note": "It will only be sent to users who consented to marketing emails and have not unsubscribed.",
+      "service_note": "Everyone will receive this service email, including unsubscribed users. It must only concern website and account operation: no discounts, promo codes, or calls to buy. The server will reject a service email containing discount or promo code wording.",
+      "subject": "Subject",
+      "body": "Email text",
+      "body_hint": "A blank line starts a new paragraph. The server turns https:// links into clickable links.",
+      "preview": "Preview",
+      "preview_loading": "Preparing preview…",
+      "preview_title": "Email preview",
+      "preview_frame": "Email content",
+      "test": "Send a test to myself",
+      "test_loading": "Sending test…",
+      "test_sent": "Test email sent to {to}",
+      "audience_legend": "Recipients",
+      "audience_all": "Everyone",
+      "audience_selected": "Selected ({n})",
+      "selected": "Selected: {n}",
+      "reset": "Reset",
+      "send": "Send",
+      "sending": "Adding to queue…",
+      "confirm_label": "Confirm email campaign",
+      "confirm": "Send “{subject}” to {audience}? Messages will be queued, approximately one every 20 seconds, with no more than 300 per day.",
+      "audience_all_confirm": "everyone",
+      "audience_selected_confirm": "selected users ({n})",
+      "confirm_yes": "Yes, send",
+      "queued": "Queued: {total}; skipped (no consent): {skipped}",
+      "journal_title": "Campaign log",
+      "quota": "Sent in the last 24 hours: {sent} of {limit}",
+      "journal_empty": "No campaigns yet.",
+      "status": {
+        "sending": "Sending",
+        "done": "Completed",
+        "canceled": "Stopped"
+      },
+      "stats": "sent {sent} of {total}, failed {failed}, queued {queued}",
+      "stop": "Stop",
+      "stopping": "Stopping…",
+      "details": "Details",
+      "hide": "Hide",
+      "log_title": "Campaign email log",
+      "log_empty": "No entries yet.",
+      "log_email": "Email",
+      "log_status": "Status",
+      "log_error": "Error",
+      "log_sent_at": "Sent at",
+      "log_statuses": {
+        "queued": "Queued",
+        "sending": "Sending",
+        "sent": "Sent",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "canceled": "Canceled"
+      },
+      "promo_subject": "Promo code for {percent}% off",
+      "promo_body": "Hello.\n\nYour promo code is {code}: {percent}% off any AI CRO Auditor plan.\n\nEnter it on the pricing page: https://aicroauditor.com/pricing",
+      "promo_body_until": "Hello.\n\nYour promo code is {code}: {percent}% off any AI CRO Auditor plan. Valid until {date}.\n\nEnter it on the pricing page: https://aicroauditor.com/pricing",
+      "promo_body_from": "Hello.\n\nYour promo code is {code}: {percent}% off any AI CRO Auditor plan. Valid from {date}.\n\nEnter it on the pricing page: https://aicroauditor.com/pricing"
+    },
+    "promos": {
+      "create_title": "Create a promo code",
+      "list_title": "Promo codes",
+      "code": "Code",
+      "code_hint": "Latin letters, digits, _ and -, 3 to 32 characters. The code is saved in uppercase.",
+      "percent": "Discount, %",
+      "starts_at": "Start date",
+      "ends_at": "End date",
+      "max_uses": "Total usage limit",
+      "max_uses_per_user": "Limit per user",
+      "active": "Enabled",
+      "create": "Create",
+      "creating": "Creating…",
+      "created": "Promo code {code} created.",
+      "empty": "No promo codes yet.",
+      "term": "Validity period",
+      "no_term": "no time limit",
+      "from": "from {date}",
+      "until": "until {date}",
+      "no_limit": "no limit",
+      "used": "Used",
+      "used_value": "{used} of {max}",
+      "revenue": "Paid revenue",
+      "discount_given": "Discounts given",
+      "pending": "Pending payment",
+      "state": "Status",
+      "on": "on",
+      "off": "off",
+      "toggle": "Toggle promo code {code}",
+      "actions": "Actions",
+      "send_mail": "Send by email"
+    },
+    "errors": {
+      "mail_bad_input": "Enter a subject (up to 200 characters) and email text (up to 20,000 characters).",
+      "service_has_marketing": "A service email must not mention discounts, promo codes, or other marketing offers.",
+      "mail_bad_audience": "Choose recipients. To email selected users, select them on the Users tab first.",
+      "smtp_not_configured": "Email delivery is not configured on the server.",
+      "mail_limit": "The daily email limit has been reached. Please try again later.",
+      "mail_send_failed": "Could not send the email. Please try again.",
+      "promo_bad_input": "Check the promo code, discount, dates, and limits. The end date must be later than the start date.",
+      "promo_exists": "This promo code already exists.",
+      "not_sending": "This campaign is no longer sending."
+    }
   },
   "errors": {
     "network": "Cannot reach the server. Check your connection and try again.",
@@ -201,6 +377,15 @@
   "not_found": {
     "text": "This page does not exist.",
     "home": "Go to home page"
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe from emails",
+    "text": "You will no longer receive emails about new features and discounts. You will still receive emails about website operation and your audits.",
+    "button": "Unsubscribe",
+    "loading": "Unsubscribing…",
+    "success": "You have been unsubscribed. You can turn email updates back on in your account.",
+    "dashboard_link": "Go to your account",
+    "invalid": "This link is invalid. You can unsubscribe in your account or by replying to the email: hello{'@'}recomma.ru"
   },
   "report": {
     "allAudits": "All audits",

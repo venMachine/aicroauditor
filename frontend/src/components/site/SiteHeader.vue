@@ -12,6 +12,7 @@
 
       <div class="head-right">
         <template v-if="user">
+          <router-link v-if="user.isAdmin === true" to="/admin" class="head-link head-admin">{{ t('nav.admin') }}</router-link>
           <router-link to="/dashboard" class="head-link">{{ t('nav.dashboard') }}</router-link>
           <router-link to="/pricing" class="head-credits tnum">{{ t('nav.credits', user.credits ?? 0) }}</router-link>
           <button type="button" class="head-link head-logout" @click="logout">{{ t('nav.logout') }}</button>
@@ -62,6 +63,8 @@ const logout = () => {
   .head-nav + .head-right { margin-left: auto; }
 }
 @media (max-width: 560px) {
+  /* На телефоне ссылка «Админка» не помещается рядом с логотипом: страница открывается по адресу /admin */
+  .head-admin { display: none; }
   .head-row { height: 64px; gap: 16px; }
   .head-right { gap: 14px; }
   .head-credits { display: none; }

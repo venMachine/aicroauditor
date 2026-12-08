@@ -39,6 +39,17 @@
       </section>
     </div>
 
+    <!-- Рассылка -->
+    <section class="panel mailing" aria-labelledby="mailing-title">
+      <h2 id="mailing-title" class="mailing-title">{{ t('dashboard.mailing.title') }}</h2>
+      <label class="consent">
+        <input v-model="mailingConsent" class="consent-input" type="checkbox" :disabled="mailingSaving" @change="updateMailingConsent" />
+        <span>{{ t('dashboard.mailing.label') }}</span>
+      </label>
+      <p class="hint">{{ t('dashboard.mailing.hint') }}</p>
+      <p v-if="mailingError" class="note note-error" role="alert">{{ mailingError }}</p>
+    </section>
+
     <!-- История аудитов -->
     <section class="panel history" aria-labelledby="history-title">
       <div class="history-head">
@@ -92,7 +103,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import axios from 'axios'
 import { useStore } from '../store'
 import { useRoute, useRouter } from 'vue-router'
@@ -112,6 +123,31 @@ const pdfLoading = ref(null)
 const user = computed(() => store.user)
 const audits = computed(() => store.audits)
 const noCredits = computed(() => !!user.value && !user.value.credits)
+
+const mailingConsent = ref(!!store.user?.marketingConsent)
+const mailingSaving = ref(false)
+const mailingError = ref('')
+watch(() => store.user?.marketingConsent, (value) => {
+  if (!mailingSaving.value) mailingConsent.value = !!value
+})
+
+const updateMailingConsent = async () => {
+  if (mailingSaving.value) return
+  const next = mailingConsent.value
+  const previous = !!store.user?.marketingConsent
+  mailingSaving.value = true
+  mailingError.value = ''
+  try {
+    const res = await axios.patch('/api/auth/consent', { marketingConsent: next })
+    mailingConsent.value = !!res.data.marketingConsent
+    if (store.user) store.user.marketingConsent = !!res.data.marketingConsent
+  } catch (err) {
+    mailingConsent.value = previous
+    mailingError.value = apiErrorMessage(err, t)
+  } finally {
+    mailingSaving.value = false
+  }
+}
 
 let pollTimer = null
 let unmounted = false
@@ -279,6 +315,17 @@ onUnmounted(() => {
 .credits-num { display: flex; align-items: baseline; gap: 10px; font: 500 20px/1.2 var(--head); color: var(--ink-2); }
 .credits-num b { font: 700 clamp(40px, 4vw, 56px)/1 var(--head); letter-spacing: -0.03em; color: var(--ultra); }
 .credits .btn { margin-top: 6px; }
+
+.mailing { display: grid; gap: 12px; }
+.mailing-title { font: 600 20px/1.2 var(--head) !important; }
+.consent { display: flex; align-items: flex-start; gap: 12px; color: var(--ink-2); font-size: 16px; line-height: 1.5; cursor: pointer; }
+.consent-input { appearance: none; position: relative; flex: 0 0 20px; width: 20px; height: 20px; margin: 1px 0 0; border: 1.5px solid var(--line); border-radius: 6px; background: var(--white); cursor: pointer; }
+.consent-input:hover { border-color: var(--ultra); }
+.consent-input:checked { border-color: var(--ultra); background: var(--ultra); }
+.consent-input:checked::after { content: ''; position: absolute; left: 4px; top: 4px; width: 9px; height: 5px; border-left: 2px solid var(--white); border-bottom: 2px solid var(--white); transform: rotate(-45deg); }
+.consent-input:focus-visible { outline: 3px solid rgba(47, 47, 228, 0.25); outline-offset: 3px; }
+.consent-input:disabled { opacity: .5; cursor: not-allowed; }
+.consent:has(.consent-input:disabled) { cursor: not-allowed; }
 
 .history-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 12px; }
 .count { color: var(--muted); font-size: 15px; white-space: nowrap; }

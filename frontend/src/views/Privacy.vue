@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n'
 import DocPage from '../components/site/DocPage.vue'
 
 const { t } = useI18n()
-const sections = ['what_we_collect', 'how_we_use', 'analytics', 'data_security', 'third_party', 'contact']
+const sections = ['what_we_collect', 'how_we_use', 'analytics', 'mailing', 'data_security', 'third_party', 'contact']
 // Адреса в тексте (политика Яндекса и т. п.) показываем ссылками
 const linkify = (text) => text.split(/(https:\/\/\S+)/).filter(Boolean).map(x => (x.startsWith('https://') ? { url: x } : { text: x }))
 const toc = computed(() => sections.map(s => ({ id: `privacy-${s}`, label: t(`privacy.${s}`) })))

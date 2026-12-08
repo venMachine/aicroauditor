@@ -13,6 +13,7 @@ export const routes = [
   { path: '/register', component: () => import('./views/Register.vue') },
   { path: '/auth/callback', component: () => import('./views/AuthCallback.vue') },
   { path: '/dashboard', component: () => import('./views/Dashboard.vue'), meta: { auth: true } },
+  { path: '/admin', component: () => import('./views/Admin.vue'), meta: { auth: true } },
   // Тарифы открыты гостям; «Оплатить» без входа ведёт на регистрацию с возвратом к оплате (Pricing.vue)
   { path: '/pricing', component: () => import('./views/Pricing.vue') },
   { path: '/audit/:id', component: () => import('./views/AuditResult.vue'), meta: { auth: true, bare: true } },
@@ -22,6 +23,7 @@ export const routes = [
   { path: '/contacts', component: () => import('./views/Contacts.vue') },
   { path: '/privacy', component: () => import('./views/Privacy.vue') },
   { path: '/requisites', component: () => import('./views/Requisites.vue') },
+  { path: '/unsubscribe', component: () => import('./views/Unsubscribe.vue') },
   { path: '/:pathMatch(.*)*', component: () => import('./views/NotFound.vue') }
 ]
 

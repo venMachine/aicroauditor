@@ -35,6 +35,10 @@
           />
           <p v-if="isRegister" id="register-hint" class="hint">{{ t('auth.register.password_hint') }}</p>
         </div>
+        <label v-if="isRegister" class="consent">
+          <input v-model="marketingConsent" class="consent-input" type="checkbox" :disabled="loading" />
+          <span>{{ t('auth.register.consent') }}</span>
+        </label>
         <button type="submit" class="btn btn-coral btn-block" :disabled="loading">
           {{ loading ? t(`auth.${mode}.loading`) : t(`auth.${mode}.btn`) }}
         </button>
@@ -68,6 +72,7 @@ const router = useRouter()
 
 const email = ref('')
 const password = ref('')
+const marketingConsent = ref(false)
 const loading = ref(false)
 const errorMsg = ref(route.query.error === 'google_auth_failed' ? t('errors.google_auth_failed') : '')
 const infoMsg = ref(!isRegister.value && route.query.expired ? t('errors.invalid_token') : '')
@@ -79,7 +84,9 @@ const submit = async () => {
   errorMsg.value = ''
   infoMsg.value = ''
   try {
-    const res = await axios.post(`/api/auth/${props.mode}`, { email: email.value, password: password.value })
+    const payload = { email: email.value, password: password.value }
+    if (isRegister.value) payload.marketingConsent = marketingConsent.value
+    const res = await axios.post(`/api/auth/${props.mode}`, payload)
     store.setToken(res.data.token)
     store.user = res.data.user
     if (isRegister.value) reachGoal('register')
@@ -109,6 +116,14 @@ const googleLogin = () => {
 .auth-form { display: grid; gap: 18px; }
 .auth-form .btn { margin-top: 6px; }
 .hint { font-size: 14px; color: var(--muted); }
+.consent { display: flex; align-items: flex-start; gap: 12px; color: var(--ink-2); font-size: 14px; line-height: 1.5; cursor: pointer; }
+.consent-input { appearance: none; position: relative; flex: 0 0 20px; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--line); border-radius: 6px; background: var(--white); cursor: pointer; }
+.consent-input:hover { border-color: var(--ultra); }
+.consent-input:checked { border-color: var(--ultra); background: var(--ultra); }
+.consent-input:checked::after { content: ''; position: absolute; left: 4px; top: 4px; width: 9px; height: 5px; border-left: 2px solid var(--white); border-bottom: 2px solid var(--white); transform: rotate(-45deg); }
+.consent-input:focus-visible { outline: 3px solid rgba(47, 47, 228, 0.25); outline-offset: 3px; }
+.consent-input:disabled { opacity: .5; cursor: not-allowed; }
+.consent:has(.consent-input:disabled) { cursor: not-allowed; }
 .switch { text-align: center; color: var(--ink-2); font-size: 16px; }
 
 @media (max-width: 560px) {
